@@ -42,7 +42,7 @@ Everyone in a meeting, with the meeting roles and groups from F02 (organizer, co
 - **AC-F03-09:** WHEN a meeting has no messages yet, THEN the panel shows "No messages yet".
 
 ### Editing and deleting
-- **AC-F03-10:** WHEN, during the meeting, the sender edits their own message, THEN everyone sees the new text with "Edited". WHEN they delete it (after a confirmation), THEN everyone sees "This message was deleted" in its place, and its text and attachment are no longer stored. After the meeting ends, people can't edit or delete their messages.
+- **AC-F03-10:** WHEN, during the meeting, the sender edits their own message, THEN everyone sees the new text with "Edited". WHEN they delete it (after a confirmation), THEN everyone sees "This message was deleted" in its place, and its text and attachment are no longer stored. After the meeting ends, people can't edit or delete their messages. *(F18 "May write": own messages can be edited and deleted at any time.)*
 - **AC-F03-11:** WHEN the organizer or a co-organizer deletes someone else's message (during or after the meeting, after a confirmation), THEN it is removed the same way as in AC-F03-10. Nobody can edit someone else's message.
 
 ### Emoji, reactions and replies
@@ -80,11 +80,11 @@ Everyone in a meeting, with the meeting roles and groups from F02 (organizer, co
 - **AC-F03-31:** WHEN someone downloads or previews a file, THEN it works only for people allowed to see that message; a download link copied out of the app stops working within 5 minutes. WHEN a person loses access (removed, guest left), THEN they get no new links. Files are never opened or run by the app; downloaded files are saved where the person chooses. Guests read the chat but don't open files, as in Teams (owner: "follow Teams").
 - **AC-F03-32:** WHEN a picture is shared, THEN the stored copy has its location and camera details removed.
 - **AC-F03-33:** WHEN a guest is in the meeting, THEN no attach button is shown to them, and the server refuses any upload from a guest.
-- **AC-F03-34:** WHEN a person tries to send more than 10 files in one minute, THEN it is refused with "You can send up to 10 files a minute"; WHEN the files of one meeting reach 500 MB in total, THEN further files are refused with "This meeting has reached its file limit".
+- **AC-F03-34:** WHEN a person tries to send more than 10 files in one minute, THEN it is refused with "You can send up to 10 files a minute"; WHEN the files of one meeting reach 500 MB in total, THEN further files are refused with "This meeting has reached its file limit". *(F18 AC-F18-17: a meeting chat may hold 2 GB of files.)*
 
 ### Meeting chat setting
 - **AC-F03-35:** WHEN meeting chat is **Off**, THEN nobody can send messages, files, GIFs or stickers, react, or start or vote in polls, the panel says "Chat is turned off for this meeting", and messages already sent stay readable during and after the meeting.
-- **AC-F03-36:** WHEN meeting chat is **In-meeting only** when the meeting ends, THEN afterwards only the organizer and co-organizers can open the chat (read-only); the messages stay stored with the meeting (AC-F03-43). The setting at the moment the meeting ends is the one that counts after it.
+- **AC-F03-36:** WHEN meeting chat is **In-meeting only** when the meeting ends, THEN afterwards only the organizer and co-organizers can open the chat (read-only); the messages stay stored with the meeting (AC-F03-43). The setting at the moment the meeting ends is the one that counts after it. *(F18 AC-F18-03, 04: the setting in force at the moment applies, and outside a call only organizers read.)*
 - **AC-F03-37:** WHEN the setting changes during a meeting, THEN everyone in the meeting sees it within 2 seconds, with a note in the chat: "<name> turned chat off", "<name> turned chat on" or "<name> limited chat to the meeting".
 - **AC-F03-38:** WHEN a person who is not the organizer or a co-organizer tries to change the setting, THEN the server refuses it.
 
@@ -94,7 +94,7 @@ Everyone in a meeting, with the meeting roles and groups from F02 (organizer, co
 - **AC-F03-41:** WHEN a guest leaves the meeting, THEN they can no longer see its chat (unless they rejoin while it is still going on, AC-F03-02).
 
 ### After the meeting
-- **AC-F03-42:** WHEN a meeting has ended and chat was **On** or **Off** at the end, THEN workspace members and external people who were in it (and not removed) can open its chat read-only from their meetings list, including the files.
+- **AC-F03-42:** WHEN a meeting has ended and chat was **On** or **Off** at the end, THEN workspace members and external people who were in it (and not removed) can open its chat read-only from their meetings list, including the files. *(F18 AC-F18-01, 02: with chat On, chat people keep writing after the meeting; invited members also read and write before it.)*
 - **AC-F03-43:** WHEN a meeting record is deleted or expires (whenever F06/F10 deletes meetings), THEN its chat messages and files are deleted with it.
 - **AC-F03-44:** WHEN a person deletes their account, THEN within 30 days their message text and files are removed and those messages show "Deleted user · message removed" (privacy-legal). WHEN a person asks for their data, THEN their own chat messages and files are included.
 

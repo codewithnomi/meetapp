@@ -99,8 +99,12 @@ As in Teams: during a call or meeting, the person can open Chat, Meetings, Setti
 - Invite people by email; they get a calendar invite (works with Google Calendar, Outlook, Apple Calendar)
 - Upcoming meetings list on the home screen, with reminders
 - Later: two-way sync with Google/Outlook calendars
-- Follow-up right after F13 (D096): invited people can read and write in the meeting chat before the meeting, as in Teams
+- Follow-up right after F13 (D096): invited people can read and write in the meeting chat before the meeting, as in Teams (F18)
 - **Depends on:** F01, F02 · **Size:** medium
+
+### F18 Meeting chat before and after
+As in Teams, a meeting's chat is a lasting conversation: invited members chat before a scheduled meeting, the same chat shows during it, and people keep writing after it ends (chat setting On). A repeating meeting has one chat. (D096, D098)
+- **Depends on:** F03, F13, F14 · **Size:** small
 
 ---
 
@@ -186,7 +190,7 @@ Noted by the owner during the F02 look check (2026-10-20), for after a first usa
 
 ## The build order at a glance
 ```
-F00 → F01 → F02 → F03 → F14 → F15 → F16 → F04 → F17 → F13      (Phase 1: working Teams-style app)
+F00 → F01 → F02 → F03 → F14 → F15 → F16 → F04 → F17 → F13 → F18      (Phase 1: working Teams-style app)
     → F05 → F06                        (Phase 2: AI notes)
     → F07 → F08 → F09                  (Phase 3: AI assistant)
     → F10 → F11 → F12                  (Phase 4: web, mobile, business, local AI)
