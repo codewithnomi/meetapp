@@ -4,6 +4,7 @@ import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeAuth, PAT, renderWithApp } from "../../features/auth/fake-auth.tsx";
+import { useChatCall } from "../../features/calls/index.ts";
 import { CurrentWorkspaceProvider } from "../../features/workspaces/index.ts";
 import { fakeApi, IDS, json } from "../../features/workspaces/fake-api.ts";
 import { CalendarPage } from "./CalendarPage.tsx";
@@ -194,6 +195,57 @@ describe("a meeting's details", () => {
       scope: "occurrence",
       originalStart: now.originalStart,
     });
+  });
+
+  const chatsPath = `/api/v1/workspaces/${IDS.aria}/conversations`;
+  const CHAT = "00000000-0000-4000-8000-0000000000c1";
+  const meetingChat = {
+    id: CHAT,
+    kind: "meeting",
+    meetingId: MEETING,
+    title: "Weekly planning",
+    people: [],
+    status: null,
+    lastMessage: null,
+    unread: 0,
+    mentioned: false,
+    pinned: false,
+    muted: false,
+    readOnly: true,
+    readOnlyReason: null,
+    request: null,
+  };
+
+  it("TC-F13-24 [AC-F13-04] someone who joined the meeting gets Chat, which opens the meeting's chat", async () => {
+    fakeApi({
+      [calendarPath(IDS.aria)]: () => json({ occurrences: [now], truncated: false }),
+      [`/api/v1/meetings/${MEETING}/schedule`]: () => json(details),
+      [chatsPath]: () => json({ conversations: [meetingChat], unreadChats: 0 }),
+    });
+    const onNavigate = vi.fn();
+    renderWithApp(
+      <CurrentWorkspaceProvider>
+        <CalendarPage onNavigate={onNavigate} onPreJoin={vi.fn()} now={() => NOW} />
+      </CurrentWorkspaceProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^Weekly planning/ }));
+    const panel = await screen.findByRole("complementary", { name: "Weekly planning" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "Chat" }));
+    expect(onNavigate).toHaveBeenCalledWith("chat");
+    expect(useChatCall.getState().takeBackTo()).toBe(CHAT);
+  });
+
+  it("TC-F13-24 [AC-F13-04] someone who hasn't joined the meeting gets no Chat (F03's rules, D096)", async () => {
+    fakeApi({
+      [calendarPath(IDS.aria)]: () => json({ occurrences: [now], truncated: false }),
+      [`/api/v1/meetings/${MEETING}/schedule`]: () => json(details),
+      [chatsPath]: () => json({ conversations: [{ ...meetingChat, meetingId: IDS.aria }], unreadChats: 0 }),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /^Weekly planning/ }));
+    const panel = await screen.findByRole("complementary", { name: "Weekly planning" });
+    await within(panel).findByRole("button", { name: "Join" });
+    expect(within(panel).queryByRole("button", { name: "Chat" })).not.toBeInTheDocument();
   });
 
   it("TC-F13-35 [AC-F13-18] an invited member has no Edit or Cancel; the organizer has both", async () => {

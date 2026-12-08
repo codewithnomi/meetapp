@@ -1432,6 +1432,7 @@
       "close": "Close details",
       "loading": "Loading the meeting",
       "join": "Join",
+      "chat": "Chat",
       "edit": "Edit",
       "cancel": "Cancel meeting",
       "answerLabel": "Your answer",

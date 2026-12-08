@@ -9,6 +9,7 @@ export const detailsExample = (on: () => void): MeetingDetailsPanelProps<Answer>
   onClose: on,
   when: ["Wed 25 Nov · 10:00 – 10:30", "Every week on Wednesday, until 30 Dec"],
   join: { label: "Join", onClick: on },
+  chat: { label: "Chat", onClick: on },
   edit: { label: "Edit", onClick: on },
   cancel: { label: "Cancel meeting", onClick: on },
   answer: {

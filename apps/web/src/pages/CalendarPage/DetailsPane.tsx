@@ -1,5 +1,6 @@
 // The details of the meeting clicked in the calendar (F13 AC-F13-03, 05, 26, 27, 31): when and how it
-// repeats, Join (5 minutes before until the end), the person's answer, the link, ID and passcode, who
+// repeats, Join (5 minutes before until the end), Chat for someone who may read the meeting's chat (F03's
+// rules, AC-F13-04), the person's answer, the link, ID and passcode, who
 // answered what (outside addresses only for organizers), and the notes. Organizers can edit, cancel and
 // send failed invites again (AC-F13-18, 20, 31); a repeating meeting asks "this one or the series" first.
 import { MeetingDetailsPanel, Spinner, type DetailsPerson } from "@meetapp/ui";
@@ -8,6 +9,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CancelDialog } from "./CancelDialog.tsx";
 import { ScopeDialog, type Scope } from "./ScopeDialog.tsx";
+import { useChatCall } from "../../features/calls/index.ts";
+import { useChatList } from "../../features/chats/index.ts";
 import { spacedMeetingNumber, useFindMeeting, type PreJoinState } from "../../features/meetings/index.ts";
 import {
   formatRange,
@@ -19,6 +22,7 @@ import {
   type ScheduleDetails,
   type TimeFormat,
 } from "../../features/scheduling/index.ts";
+import { useCurrentWorkspace } from "../../features/workspaces/index.ts";
 
 type Answer = Exclude<InviteAnswer, "none">;
 const ANSWERS: Answer[] = ["accepted", "tentative", "declined"];
@@ -37,6 +41,8 @@ export interface DetailsPaneProps {
   onClose: () => void;
   onPreJoin: (state: PreJoinState) => void;
   onEdit: (edit: CalendarEdit) => void;
+  /** Shows the Chat screen; the meeting's chat is opened there. */
+  onChat: () => void;
 }
 
 function whenLines(d: ScheduleDetails, o: CalendarOccurrence, format: TimeFormat, t: TFunction): string[] {
@@ -94,6 +100,21 @@ function useJoin(link: string | undefined, onPreJoin: DetailsPaneProps["onPreJoi
       { link },
       { onSuccess: (m) => onPreJoin({ title: m.title, lookupToken: m.lookupToken, group: m.group, address: link }) },
     );
+  };
+}
+
+/**
+ * Opens the meeting's chat, or undefined when the person may not read it. The chat list holds exactly the
+ * meeting chats the server lets this person read (F03's rules), and the side menu's badge already loads it.
+ */
+function useOpenChat(meetingId: string, onChat: DetailsPaneProps["onChat"]) {
+  const { current } = useCurrentWorkspace();
+  const list = useChatList(current?.id, "all", "").data?.conversations;
+  const chatId = list?.find((item) => item.meetingId === meetingId)?.id;
+  if (!chatId) return undefined;
+  return () => {
+    useChatCall.getState().openChat(chatId);
+    onChat();
   };
 }
 
@@ -166,12 +187,13 @@ function manageProps(
   };
 }
 
-export function DetailsPane({ occurrence, format, online, onClose, onPreJoin, onEdit }: DetailsPaneProps) {
+export function DetailsPane({ occurrence, format, online, onClose, onPreJoin, onEdit, onChat }: DetailsPaneProps) {
   const { t } = useTranslation();
   const details = useScheduleDetails(occurrence.meetingId);
   const actions = useActions(occurrence, onEdit);
   const resend = useResendInvites(occurrence.meetingId);
   const join = useJoin(details.data?.link, onPreJoin);
+  const chat = useOpenChat(occurrence.meetingId, onChat);
   const d = details.data;
   if (!d) return <Spinner label={t("calendar.details.loading")} />;
   const mine = occurrence.myAnswer ?? d.myAnswer;
@@ -183,6 +205,7 @@ export function DetailsPane({ occurrence, format, online, onClose, onPreJoin, on
         onClose={onClose}
         when={whenLines(d, occurrence, format, t)}
         join={occurrence.canJoin && !d.cancelled ? { label: t("calendar.details.join"), onClick: join } : undefined}
+        chat={chat ? { label: t("calendar.details.chat"), onClick: chat } : undefined}
         answer={
           mine !== null && online
             ? {

@@ -1,5 +1,5 @@
 // MeetingDetailsPanel (organism): the details of a scheduled meeting, as in the approved "Calendar: Meeting
-// details" screen (F13): when and how it repeats, Join / Edit / Cancel meeting, the person's answer, the
+// details" screen (F13): when and how it repeats, Join / Chat / Edit / Cancel meeting, the person's answer, the
 // link, ID and passcode, a notice when invites couldn't be sent, who answered what, and the notes, whose
 // web addresses can be clicked (AC-F13-28). All words arrive as props.
 import { Avatar } from "../../atoms/Avatar/index.ts";
@@ -29,6 +29,8 @@ export interface MeetingDetailsPanelProps<A extends string> {
   /** "Wed 25 Nov · 10:00 – 10:30" and, for a series, "Every week on Wednesday". */
   when: string[];
   join?: Action | undefined;
+  /** The meeting's chat (F03), only for someone who may read it (AC-F13-04). */
+  chat?: Action | undefined;
   edit?: Action | undefined;
   cancel?: Action | undefined;
   /** Only for someone invited. */
@@ -69,11 +71,21 @@ function Linked({ text }: { text: string }) {
   );
 }
 
-function Actions({ join, edit, cancel }: Pick<MeetingDetailsPanelProps<string>, "join" | "edit" | "cancel">) {
-  if (!join && !edit && !cancel) return null;
+function Actions({
+  join,
+  chat,
+  edit,
+  cancel,
+}: Pick<MeetingDetailsPanelProps<string>, "join" | "chat" | "edit" | "cancel">) {
+  if (!join && !chat && !edit && !cancel) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {join ? <Button onClick={join.onClick}>{join.label}</Button> : null}
+      {chat ? (
+        <Button variant="secondary" icon="chat" onClick={chat.onClick}>
+          {chat.label}
+        </Button>
+      ) : null}
       {edit ? (
         <Button variant="secondary" icon="edit" onClick={edit.onClick}>
           {edit.label}

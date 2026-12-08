@@ -2,7 +2,7 @@
 feature: F13
 title: Scheduling & calendar
 status: in-progress
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # F13 Scheduling & calendar: Tasks (STEPS)
@@ -32,7 +32,7 @@ small UI tests and pictures run at `/spec-verify`, with only `calendar.spec.ts` 
 - [x] **T-fix-3: Dismiss limits and Join check (security Medium + Low).** Rate limit on `POST /reminders/dismiss`, only real occurrences; desktop passes Join only when the card has it; a reminder card isn't pushed out silently (the page hears of it).
 - [x] **T-fix-4: Smaller bugs.** All-day end by calendar day; outbox result saving can't cause a second send; an unbuildable invite is marked failed; cancelled occurrences don't count toward 500.
 - [x] **T-fix-5: Failing tests.** db migration tests with migration 0013; TC-F02-102 (the schedule PATCH answers 404 to outsiders before checking the body); desktop F04 notice tests TC-F04-54, 67, 62. *Done 2026-11-25:* migration tests use raw SQL for users and stop at 0010 for the F04 check; the outsider sweep sends a valid schedule body (scope, answer) so only the caller decides; the flag test's time comes from the database. The F04 card desktop tests pass alone and a different one fails on each full run (4, then 1: timing, not F13); kept as a follow-up, not weakened.
-- [ ] **T-fix-6: Chat in the details (AC-F13-04).** A Chat button for people who were in the meeting (F03's chat), or the AC reworded with the owner.
+- [x] **T-fix-6: Chat in the details (AC-F13-04).** A Chat button for people who were in the meeting (F03's chat), or the AC reworded with the owner. *Done 2026-12-08 (owner chose the button):* Chat shows when the meeting's chat is in the person's chat list and opens it on the Chat screen; hidden for a cancelled meeting with the other actions. The panel's screenshot gains the button (baseline updated at verification).
 - [x] **T-fix-7: UI review.** Month grid and the "more" list into packages/ui with stories and tests; FOCUS_RING; Upcoming loading and error states; ReminderCard announced; DateTimeField error on the time box; loading text; missing stories (NoticeCard invite, CalendarGrid states); trailing full stop in links.
 - [x] **T-fix-8: Unused code and screenshots.** Remove the 30 unused exports; make the screenshot baselines for the approved F13 look; then `pnpm check` green.
 - [x] **T-fix-9: Documents.** design.md, tests.md, overview, security, privacy-legal, operations, project-structure, F02 design, READMEs, glossary, progress; the spec uses the app's words ("Maybe", "This meeting / The series", the failed-invites text).

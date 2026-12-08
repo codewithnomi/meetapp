@@ -2,7 +2,7 @@
 feature: F13
 title: Scheduling & calendar
 status: approved
-updated: 2026-11-20
+updated: 2026-12-08
 ---
 
 # F13 Scheduling & calendar: Test Cases
@@ -208,7 +208,7 @@ Test names must include the TC and AC IDs, e.g. `TC-F13-02 [AC-F13-11] monthly o
 ### TC-F13-24: Details panel content
 - **Covers:** AC-F13-04
 - **Level:** component
-- **File:** `packages/ui/src/organisms/MeetingDetailsPanel/MeetingDetailsPanel.test.tsx`
+- **File:** `packages/ui/src/organisms/MeetingDetailsPanel/MeetingDetailsPanel.test.tsx`; Chat on the screen in `apps/web/src/pages/CalendarPage/CalendarPage.test.tsx` (shown only to someone whose chat list has the meeting's chat, i.e. who joined it; opens that chat)
 - **Given** a series with invitees of every answer, description, link, ID and passcode
 - **When** a block is clicked
 - **Then** the panel shows title, time, repeat text, organizer, invitees with answers and counts, description, link/ID/passcode with Copy, Join, Chat and (for invitees) the answer buttons; organizers also see Edit, Cancel meeting and Meeting options

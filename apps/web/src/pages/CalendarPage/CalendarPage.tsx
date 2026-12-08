@@ -251,6 +251,7 @@ export function CalendarPage(props: CalendarPageProps) {
               onClose={() => setOpen(undefined)}
               onPreJoin={onPreJoin}
               onEdit={(edit) => onEdit?.(edit)}
+              onChat={() => onNavigate("chat")}
             />
           ) : null}
         </Body>
