@@ -71,6 +71,36 @@ async function post<T>(path: string, body: object, token: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
+/**
+ * F18 (TC-F18-57): `organizer` schedules a meeting tomorrow inviting `userIds`; `attendees` become chat
+ * people as if they had been in a call (written straight into the test database, as people are). Returns
+ * the meeting chat's id.
+ */
+export async function meetingChat(organizer: Member, workspaceId: string, userIds: string[], attendees: Member[]) {
+  const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const made = await post<{ meetingId: string }>(
+    `/api/v1/workspaces/${workspaceId}/scheduled-meetings`,
+    {
+      title: "Load meeting",
+      invitees: userIds.map((userId) => ({ userId })),
+      startsAt: start.toISOString(),
+      endsAt: new Date(start.getTime() + 30 * 60 * 1000).toISOString(),
+      allDay: false,
+      timeZone: "UTC",
+      repeat: { kind: "none" },
+      description: "",
+    },
+    organizer.token,
+  );
+  const chat = sql(`SELECT id FROM conversations WHERE meeting_id = ${quote(made.meetingId)};`);
+  const values = attendees
+    .map((person) => `(${quote(chat)}, ${quote(person.id)}, ${quote(workspaceId)}, 'accepted', now())`)
+    .join(", ");
+  sql(`INSERT INTO conversation_members (conversation_id, user_id, workspace_id, state, in_call_at) VALUES ${values}
+    ON CONFLICT DO NOTHING;`);
+  return chat;
+}
+
 /** `starter` makes a group of everyone in `userIds` (themselves included by the server). */
 export async function startGroup(starter: Member, workspaceId: string, userIds: string[], name: string) {
   const { id } = await post<{ id: string }>(

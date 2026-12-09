@@ -1,7 +1,7 @@
 // Load tests (F02 T18; `pnpm test:load`, which starts the test call server and the backend first): the
 // desktop app in a meeting with 99 simulated people (TC-F02-41 gallery and sound, TC-F02-25 join time)
 // and with 24 (TC-F02-92 memory); chat delivery in the 100-person meeting (F03 TC-F03-02); a 250-person
-// group chat delivering to the app (F14 TC-F14-42); chat calls of 20 and ringing under load (F15 TC-F15-76, 77). The numbers are written to test-results/load-results.json; a target
+// group chat delivering to the app (F14 TC-F14-42); a 350-person meeting chat (F18 TC-F18-57); chat calls of 20 and ringing under load (F15 TC-F15-76, 77). The numbers are written to test-results/load-results.json; a target
 // that is missed fails the test, after every number was measured. The simulated people run on this same
 // Mac, so run it on an idle Mac (other work on it lowers every number; seen 2026-10-15).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,6 +12,7 @@ import {
   acceptCall,
   joinCall,
   addMembers,
+  meetingChat,
   openLines,
   openRingLines,
   removeMembers,
@@ -251,6 +252,52 @@ test("TC-F14-42 [AC-F14-20] a 250-person group: messages reach the app within 1 
       record("group250", { delays, p95, dropped: lines.dropped(), fewestReceived: Math.min(...lines.received()) });
       expect.soft(lines.dropped(), "no live line dropped").toBe(0);
       expect.soft(p95, "messages shown in the app within 1 s for 95% (AC-F14-20)").toBeLessThan(1_000);
+    } finally {
+      lines.stop();
+    }
+  } finally {
+    removeMembers(members);
+  }
+});
+
+const MEETING_INVITED = 250;
+const MEETING_ATTENDED = 100;
+
+test("TC-F18-57 [AC-F18-18] a meeting chat with 250 invited and 100 who were in a call: within 1 s for 95%, no line dropped", async () => {
+  test.setTimeout(15 * 60_000);
+  const { page, email } = await launchNewAccount(undefined, undefined, [], "Load Owner");
+  const workspace = `Load meeting ${String(Date.now())}`;
+  await createWorkspace(page, "Personal", workspace);
+  let members: Member[] = [];
+  try {
+    members = addMembers(workspace, MEETING_INVITED - 1 + MEETING_ATTENDED);
+    const [organizer] = members;
+    if (!organizer) throw new Error("no simulated members");
+    const invited = members.slice(1, MEETING_INVITED - 1);
+    const attended = members.slice(MEETING_INVITED - 1);
+    const workspaceId = workspaceIdOf(workspace);
+    const chat = await meetingChat(organizer, workspaceId, [userIdOf(email), ...invited.map((m) => m.id)], attended);
+    await send(organizer, chat, "welcome");
+    const lines = await openLines(members, chat);
+    try {
+      await openScreen(page, "Chat");
+      await page.getByRole("button", { name: /^Load meeting/ }).click();
+      await expect(page.getByRole("log", { name: "Messages" })).toBeVisible();
+      await watchChat(page, "meeting-");
+      const sent: Record<string, number> = {};
+      for (let i = 0; i < GROUP_MESSAGES; i += 1) {
+        const sender = members[i % members.length] ?? organizer;
+        const text = `meeting-${String(i)}`;
+        void send(sender, chat, text).then((at) => (sent[text] = at));
+        await page.waitForTimeout(GROUP_SPACING_MS);
+      }
+      await expect.poll(async () => Object.keys(await chatSeen(page)).length, { timeout: 30_000 }).toBe(GROUP_MESSAGES);
+      const seen = await chatSeen(page);
+      const delays = Object.entries(sent).map(([text, at]) => (seen[text] ?? Number.POSITIVE_INFINITY) - at);
+      const p95 = percentile(delays, 95);
+      record("meetingChat350", { delays, p95, dropped: lines.dropped() });
+      expect.soft(lines.dropped(), "no live line dropped").toBe(0);
+      expect.soft(p95, "messages shown in the app within 1 s for 95% (AC-F18-18)").toBeLessThan(1_000);
     } finally {
       lines.stop();
     }
