@@ -22,6 +22,15 @@ async function forgetMembership(deps: GroupsDeps, workspaceId: string, userId: s
   for (const conversationId of await deps.groups.leaveMeetingChats(workspaceId, userId)) {
     await deps.live.list([userId], conversationId, "removed");
   }
+  // Their meetings stop working: those chats turn read-only for everyone at once (AC-F18-13).
+  for (const conversationId of await deps.groups.organizedMeetingChats(workspaceId, userId)) {
+    const people = (await deps.chats.peopleOf([conversationId])).filter((p) => p.state === "accepted");
+    await deps.live.list(
+      people.map((p) => p.userId),
+      conversationId,
+      "changed",
+    );
+  }
   // Their line, and their former colleagues' lines, re-read whose status they may see (AC-F14-26).
   const colleagues = (await deps.chats.workspacePeople(workspaceId)).map((p) => p.userId);
   await Promise.all([userId, ...colleagues].map((id) => deps.live.control(id, { control: "refresh" })));

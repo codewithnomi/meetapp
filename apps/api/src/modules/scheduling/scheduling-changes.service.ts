@@ -22,6 +22,8 @@ export interface SchedulingChangesDeps {
   mail: MeetingMailer;
   live: { toPerson: (userId: string, message: LineServerMessage) => Promise<void> };
   now?: () => Date;
+  /** F18: the meeting's chat changed for all its chat people (cancelled: read-only, AC-F18-13). */
+  meetingChatChanged?: (meetingId: string) => Promise<void>;
 }
 
 interface Caller {
@@ -196,6 +198,8 @@ async function cancel(deps: Required<SchedulingChangesDeps>, caller: Caller, mee
   );
   const managers = await deps.changes.managers(meetingId);
   await tell(deps, [...managers, ...invitees.map((r) => r.userId)], meetingId, one ? "changed" : "removed");
+  // Cancelling one occurrence changes nothing in the chat (AC-F18-13).
+  if (!one) await deps.meetingChatChanged?.(meetingId);
   return { cancelled: true };
 }
 
@@ -220,7 +224,7 @@ async function answer(deps: Required<SchedulingChangesDeps>, caller: Caller, mee
 }
 
 export function createSchedulingChangesService(deps: SchedulingChangesDeps) {
-  const full = { now: () => new Date(), ...deps };
+  const full = { now: () => new Date(), meetingChatChanged: () => Promise.resolve(), ...deps };
   return {
     update: (caller: Caller, meetingId: string, body: ScheduleUpdateBody) => update(full, caller, meetingId, body),
     cancel: (caller: Caller, meetingId: string, body: CancelBody) => cancel(full, caller, meetingId, body),

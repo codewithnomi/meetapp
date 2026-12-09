@@ -164,6 +164,25 @@ async function chatOfCall(db: Database, callId: string): Promise<string | undefi
   return row?.id;
 }
 
+/** A meeting's chat, if it has one yet. */
+async function chatOfMeeting(db: Database, meetingId: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.meetingId, meetingId));
+  return row?.id;
+}
+
+/** The meeting chats of the meetings this person organizes in a workspace (they stop if the organizer leaves). */
+async function organizedChats(db: Database, workspaceId: string, userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: conversations.id })
+    .from(conversations)
+    .innerJoin(meetings, eq(meetings.id, conversations.meetingId))
+    .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.organizerId, userId)));
+  return rows.map((row) => row.id);
+}
+
 export function createChatsMeetingRepository(db: Database) {
   return {
     place: (conversationId: string, userId: string) => place(db, conversationId, userId),
@@ -171,6 +190,8 @@ export function createChatsMeetingRepository(db: Database) {
       listRows(db, userId, workspaceId, withExternal),
     chatPeopleOf: (conversationId: string) => chatPeopleOf(db, conversationId),
     chatOfCall: (callId: string) => chatOfCall(db, callId),
+    chatOfMeeting: (meetingId: string) => chatOfMeeting(db, meetingId),
+    organizedChats: (workspaceId: string, userId: string) => organizedChats(db, workspaceId, userId),
   };
 }
 

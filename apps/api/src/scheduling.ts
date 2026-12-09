@@ -6,7 +6,8 @@ import type { Database } from "@meetapp/db";
 import type { Config } from "./config/config.ts";
 import type { Outbox } from "./emails/outbox.ts";
 import type { CallsDeps } from "./modules/calls/admission.ts";
-import { createLivePublisher } from "./modules/chats/chats-live.ts";
+import { createLivePublisher, type LivePublisher } from "./modules/chats/chats-live.ts";
+import { createChatsMeetingRepository } from "./modules/chats/chats-meeting.repository.ts";
 import {
   createRemindersRepository,
   createSchedulingUpkeepRepository,
@@ -36,6 +37,15 @@ export interface SchedulingWiring {
   redis: Redis;
 }
 
+/** F18 (AC-F18-13): a cancelled meeting's chat people hear that its chat changed. */
+function meetingChatChangedIn(db: Database, live: LivePublisher) {
+  const chats = createChatsMeetingRepository(db);
+  return async (meetingId: string) => {
+    const chat = await chats.chatOfMeeting(meetingId);
+    if (chat) await live.list(await chats.chatPeopleOf(chat), chat, "changed");
+  };
+}
+
 export function schedulingFor({ db, outbox, config, redis }: SchedulingWiring, calls: CallsDeps) {
   const scheduling = createSchedulingRepository(db);
   const changes = createSchedulingChangesRepository(db);
@@ -60,7 +70,12 @@ export function schedulingFor({ db, outbox, config, redis }: SchedulingWiring, c
   });
   return {
     scheduling: service,
-    schedulingChanges: createSchedulingChangesService({ ...shared, service, changes }),
+    schedulingChanges: createSchedulingChangesService({
+      ...shared,
+      service,
+      changes,
+      meetingChatChanged: meetingChatChangedIn(db, live),
+    }),
     reminders,
     schedulingUpkeep: createSchedulingUpkeep({
       upkeep: createSchedulingUpkeepRepository(db),
