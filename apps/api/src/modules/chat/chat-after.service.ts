@@ -78,6 +78,7 @@ async function recent(deps: AfterDeps, userId: string) {
       title: meeting.title,
       lastJoinedAt: lastJoinedAt.toISOString(),
       organizer: ["organizer", "co_organizer"].includes(roleOf(allowed.attendance, allowed.row)),
+      conversationId: allowed.conversationId,
     });
   }
   return { meetings };

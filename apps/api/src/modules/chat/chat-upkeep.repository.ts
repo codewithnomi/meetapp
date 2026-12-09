@@ -81,7 +81,20 @@ async function exportFor(db: Database, userId: string) {
     })
     .from(chatAttachments)
     .where(and(uploadedBy(userId, joins), eq(chatAttachments.status, "ready")));
-  return { messages, files, calls: await callsOf(db, userId) };
+  // F18: which meeting chats they are a chat person of, with their own choices (privacy-legal).
+  const meetingChats = await db
+    .select({
+      conversationId: conversationMembers.conversationId,
+      state: conversationMembers.state,
+      inCallAt: conversationMembers.inCallAt,
+      pinned: isNotNull(conversationMembers.pinnedAt),
+      muted: conversationMembers.muted,
+      hidden: conversationMembers.hidden,
+    })
+    .from(conversationMembers)
+    .innerJoin(conversations, eq(conversations.id, conversationMembers.conversationId))
+    .where(and(eq(conversationMembers.userId, userId), eq(conversations.kind, "meeting")));
+  return { messages, files, calls: await callsOf(db, userId), meetingChats };
 }
 
 /** F15: the person's calls from chats (when they joined and left) and the rings they got (AC-F15-28). */

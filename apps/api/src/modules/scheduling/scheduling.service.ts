@@ -40,6 +40,8 @@ export interface SchedulingDeps {
   /** The live line (D064): calendars update within seconds, invited people get a notification. */
   live?: { toPerson: (userId: string, message: LineServerMessage) => Promise<void> };
   now?: () => Date;
+  /** F18: the meeting's chat if this person may open it now, else null. */
+  chatFor?: (userId: string, meetingId: string) => Promise<string | null>;
 }
 
 interface Caller {
@@ -254,11 +256,17 @@ async function details(deps: Required<SchedulingDeps>, caller: Caller, meetingId
     canManage,
     unsentInvites: canManage ? invitees.filter((invitee) => invitee.emailStatus === "failed").length : 0,
     cancelled: schedule.cancelledAt !== null,
+    chatId: await deps.chatFor(caller.id, meetingId),
   };
 }
 
 export function createSchedulingService(deps: SchedulingDeps) {
-  const full = { now: () => new Date(), live: { toPerson: () => Promise.resolve() }, ...deps };
+  const full = {
+    now: () => new Date(),
+    live: { toPerson: () => Promise.resolve() },
+    chatFor: () => Promise.resolve(null),
+    ...deps,
+  };
   return {
     create: (caller: Caller, membership: Membership, body: ScheduleBody) => create(full, caller, membership, body),
     calendar: (caller: Caller, membership: Membership, asked: { from: Date; to: Date }) =>

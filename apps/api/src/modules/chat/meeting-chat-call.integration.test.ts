@@ -175,3 +175,32 @@ describe("one chat inside and outside the call", () => {
     },
   );
 });
+
+describe("people invited by email", () => {
+  it(
+    "TC-F18-33 [AC-F18-12] get no chat before joining a call, and become chat people once they do",
+    { timeout: 60_000 },
+    async () => {
+      const { owner, workspaceId } = await team(t, "by-email", 0);
+      const outsider = await newPerson(t, "by-email-person");
+      const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ email: outsider.email }]);
+      await caller(t)(owner.token, "PATCH", `/api/v1/meetings/${meetingId}/options`, { lobbyBypass: "everyone" });
+      const chat = await chatOf(t, meetingId);
+      const opens = async () =>
+        (await caller(t)(outsider.token, "GET", `/api/v1/conversations/${chat}/messages`)).statusCode;
+      expect(await opens()).toBe(404);
+      const details = await caller(t)(owner.token, "GET", `/api/v1/meetings/${meetingId}/schedule`);
+      const { link, meetingNumber, passcode } =
+        details.json<Pick<TestMeeting, "link" | "meetingNumber" | "passcode">>();
+      const meeting = { id: meetingId, workspaceId, organizer: owner, link, meetingNumber, passcode };
+      const host = await joined(t, meeting, owner);
+      await joined(t, meeting, outsider);
+      await endCallFor(host);
+      expect(await opens()).toBe(200);
+    },
+  );
+});
+
+async function endCallFor(host: Joined) {
+  await withTicket(t, host.ticket, { method: "POST", url: `/api/v1/calls/${host.call?.callId ?? ""}/end` });
+}

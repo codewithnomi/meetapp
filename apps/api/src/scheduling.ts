@@ -7,6 +7,7 @@ import type { Config } from "./config/config.ts";
 import type { Outbox } from "./emails/outbox.ts";
 import type { CallsDeps } from "./modules/calls/admission.ts";
 import { createLivePublisher, type LivePublisher } from "./modules/chats/chats-live.ts";
+import { readableMeetingChat } from "./modules/chats/chats-meeting-seat.ts";
 import { createChatsMeetingRepository } from "./modules/chats/chats-meeting.repository.ts";
 import {
   createRemindersRepository,
@@ -59,7 +60,13 @@ export function schedulingFor({ db, outbox, config, redis }: SchedulingWiring, c
     emailFrom: config.EMAIL_FROM,
   });
   const shared = { meetings: calls.meetings, secrets: calls.secrets, mail, live, now: calls.now };
-  const service = createSchedulingService({ ...shared, scheduling, limiter: calls.limiter });
+  const meetingChats = createChatsMeetingRepository(db);
+  const service = createSchedulingService({
+    ...shared,
+    scheduling,
+    limiter: calls.limiter,
+    chatFor: (userId, meetingId) => readableMeetingChat(meetingChats, userId, meetingId),
+  });
   const reminders = createRemindersService({
     reminders: createRemindersRepository(db),
     scheduling: service,

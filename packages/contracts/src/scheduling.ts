@@ -166,6 +166,8 @@ export const scheduleDetailsSchema = z
     /** Invites that couldn't be sent after every try; organizers only, 0 for others (AC-F13-31). */
     unsentInvites: z.number().int(),
     cancelled: z.boolean(),
+    /** F18: the meeting's chat, when the caller may open it now (AC-F18-01, 03); else null. */
+    chatId: z.uuid().nullable(),
   })
   .meta({ id: "ScheduleDetails" });
 

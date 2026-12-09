@@ -95,8 +95,7 @@ Errors: `404 NOT_FOUND` when not a chat person or not allowed to read; `403 CHAT
 ### 4.4 Calendar, recent meetings, AI
 - `GET /meetings/:id/schedule` (F13) gains `chatId: uuid | null`: the conversation id when the caller may `read` it now. The web `DetailsPane` uses it (replacing F13 T-fix-6's chat-list lookup).
 - `GET /api/v1/me/meeting-chats` (F03 recent meetings) is built from rows with `in_call_at` and adds `conversationId` to `recentMeetingChatsSchema`.
-- `chatForAi` reads with the `read` rule.
-- F03's after-meeting routes (`/meetings/:id/chat…`) answer through the new rules for older windows and are removed in F10 (D099).
+- `chatForAi` and F03's after-meeting routes (`/meetings/:id/chat…`) keep F03's stricter rule (people who were in the meeting, read-only). Nothing leaks through them; the app stops using the after-meeting routes (T13), F07 moves the AI reader to the `read` rule, and F10 removes the routes (D099).
 
 ### 4.5 Chat setting outside a call (AC-F18-05)
 `chat-upkeep.service modeChanged` stops returning early without a call: it always saves the note ("<name> turned chat off", …), publishes it on the conversation channel, sends it into the call when one runs, and publishes the line `refresh` (4.2).

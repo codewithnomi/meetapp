@@ -180,3 +180,46 @@ describe("limits and races", () => {
     },
   );
 });
+
+describe("data and other readers", () => {
+  it("TC-F18-63 [AC-F18-12] the chat's AI reader is only for people who were in the meeting", SLOW, async () => {
+    const { owner, members, workspaceId } = await team(t, "ai", 1);
+    const [invitee] = members;
+    if (!invitee) throw new Error("member missing");
+    const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ userId: invitee.id }]);
+    await expect(t.accounts.chatAfter.chatForAi(invitee.id, meetingId)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it(
+    "TC-F18-64 [AC-F18-14] the export lists meeting chats; an expired link doesn't close the chat; deleting the meeting deletes it",
+    SLOW,
+    async () => {
+      const { owner, members, workspaceId } = await team(t, "data", 1);
+      const [invitee] = members;
+      if (!invitee) throw new Error("member missing");
+      const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ userId: invitee.id }]);
+      const chat = await chatOf(t, meetingId);
+      await caller(t)(invitee.token, "PATCH", at(chat, "/me"), { muted: true });
+      const exported = await t.accounts.chatUpkeep.exportFor(invitee.id);
+      expect(exported.meetingChats).toEqual([expect.objectContaining({ conversationId: chat, muted: true })]);
+
+      await t.database.db
+        .update(meetings)
+        .set({ expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000) })
+        .where(eq(meetings.id, meetingId));
+      const sent = await caller(t)(invitee.token, "POST", at(chat, "/messages"), {
+        clientId: randomUUID(),
+        body: TEXT,
+      });
+      expect(sent.statusCode).toBe(200);
+      const expiry = await t.database.db.execute(
+        sql`select expires_at < now() as past from meetings where id = ${meetingId}`,
+      );
+      expect(expiry.rows).toEqual([{ past: true }]);
+
+      await t.database.db.delete(meetings).where(eq(meetings.id, meetingId));
+      const left = await t.database.db.execute(sql`select count(*)::int as n from conversations where id = ${chat}`);
+      expect(left.rows).toEqual([{ n: 0 }]);
+    },
+  );
+});

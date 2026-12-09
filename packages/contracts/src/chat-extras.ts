@@ -90,6 +90,8 @@ export const recentMeetingChatsSchema = z
         lastJoinedAt: z.iso.datetime(),
         /** Organizer or co-organizer: may still remove messages (AC-F03-11). */
         organizer: z.boolean(),
+        /** F18: the chat to open on the Chat screen. */
+        conversationId: z.uuid(),
       }),
     ),
   })

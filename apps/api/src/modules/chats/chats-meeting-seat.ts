@@ -38,16 +38,20 @@ export function refusalError(refusal: OutsideCallRefusal): AppError {
   return refusal === "not_found" ? new AppError(404, "NOT_FOUND", "Not found.") : REFUSALS[refusal]();
 }
 
+const factsFor = (place: MeetingChatPlace) => ({
+  chatPerson: place.chatPerson,
+  organizer: place.organizer,
+  mode: place.chatMode,
+  stopped: place.stopped,
+  external: !place.member,
+  callRunning: place.callId !== null,
+  inCall: place.inCall,
+});
+
 async function factsOf(deps: MeetingSeatDeps, place: MeetingChatPlace): Promise<OutsideCallFacts> {
   return {
-    chatPerson: place.chatPerson,
-    organizer: place.organizer,
-    mode: place.chatMode,
-    stopped: place.stopped,
-    external: !place.member,
+    ...factsFor(place),
     outsideOff: !place.member && !(await deps.requests.allowsOutside(place.workspaceId)),
-    callRunning: place.callId !== null,
-    inCall: place.inCall,
   };
 }
 
@@ -92,6 +96,19 @@ export async function meetingSeat(
     },
   };
   return { seat, facts };
+}
+
+/** F18: the meeting's chat if this person may open (read) it now, else null (Calendar's Chat, AC-F18-01). */
+export async function readableMeetingChat(
+  meetings: ChatsMeetingRepository,
+  userId: string,
+  meetingId: string,
+): Promise<string | null> {
+  const chat = await meetings.chatOfMeeting(meetingId);
+  const place = chat ? await meetings.place(chat, userId) : undefined;
+  if (!chat || !place) return null;
+  const facts = { ...factsFor(place), outsideOff: false };
+  return canOutsideCall("read", facts) ? chat : null;
 }
 
 /** F18: typing in a meeting chat follows the right to write; other chats always may (design 4.2). */
