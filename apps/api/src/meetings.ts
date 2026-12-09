@@ -266,6 +266,8 @@ export function createMeetingPieces(wiring: MeetingWiring, limiter: RateLimiter)
     startCallJobs: async () => {
       // F14 step 2 (D065): before serving, every meeting chat row gets its conversation; reads use it.
       await chat.chatUpkeep.fillConversations();
+      // F18 (design 2.3): meeting chats from before F18 get their chat people before serving.
+      await chat.chatUpkeep.fillChatPeople();
       const connection = { host: config.REDIS_HOST, port: config.REDIS_PORT };
       const started = await startCallJobs(connection, callJobs);
       callsDeps.scheduler.schedule = started.schedule;

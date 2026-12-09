@@ -78,6 +78,8 @@ export function createChatUpkeepService(deps: UpkeepDeps) {
     cleanUp: () => cleanUp(deps),
     /** F14 step 2 (D065), also run on every clean-up; returns the rows filled. */
     fillConversations: () => deps.upkeep.fillConversations(),
+    /** F18 fill-in (design 2.3): meeting chats from before F18 get their chat people; returns chats looked at. */
+    fillChatPeople: () => deps.upkeep.fillChatPeople(),
     /** Called by the account deletion (F10; until then by support, privacy-legal.md). */
     forgetPerson: (userId: string) => deps.upkeep.forgetPerson(userId),
     exportFor: (userId: string) => deps.upkeep.exportFor(userId),

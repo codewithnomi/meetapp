@@ -84,7 +84,7 @@ Test names must include the TC and AC IDs, e.g. `TC-F18-14 [AC-F18-03] In-meetin
 ### TC-F18-08: Migration 0014 and the fill-in step
 - **Covers:** AC-F18-06, AC-F18-14, AC-F18-15, AC-F18-16
 - **Level:** integration
-- **File:** `packages/db/src/meeting-chat.integration.test.ts`
+- **File:** `packages/db/src/meeting-chat.integration.test.ts` (migration) and `apps/api/src/modules/chat/fill.integration.test.ts` (fill-in)
 - **Given** an F13-era database: single and series meetings, invitees, co-organizers, signed-in attendances, a person removed from a call, a former workspace member who attended, a guest, an email invitee, 1,200 meetings
 - **When** migration 0014 runs and then `fillMembers` runs twice
 - **Then** the columns exist nullable with no rewrite; rows are `accepted` for organizer, co-organizers, invitees and signed-in attendees (`in_call_at` = first join); removed-from-call people are `removed` with `removed_from_call_at`; former members who attended are `external`; guests and email invitees get no row; reactions get `user_id` from their join; batches of 500 are used; the second run changes nothing

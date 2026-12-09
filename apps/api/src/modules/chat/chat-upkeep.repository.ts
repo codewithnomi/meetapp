@@ -14,6 +14,7 @@ import {
   type Executor,
 } from "@meetapp/db";
 import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { fillMeetingChatPeople } from "./meeting-people-fill.repository.ts";
 
 const DELETED_USER = "Deleted user";
 /** Rows filled per step, so one fill never holds a long lock (design 4, "order of the change"). */
@@ -167,6 +168,7 @@ function workspaceFiles(db: Database, workspaceId: string) {
 export function createChatUpkeepRepository(db: Database) {
   return {
     fillConversations: () => fillConversations(db),
+    fillChatPeople: () => fillMeetingChatPeople(db),
     expireRequests: (before: Date) => expireRequests(db, before),
     groupsToDelete: (before: Date) => groupsToDelete(db, before),
     /** Messages, files' rows, pins, polls and news go with it (cascade). */

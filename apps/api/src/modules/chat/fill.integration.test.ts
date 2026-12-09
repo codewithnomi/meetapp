@@ -1,10 +1,13 @@
 // The F14 fill (design.md 4, "order of the change"; D065): meeting chat rows written before F14 get their
 // conversation, in batches, while new messages keep arriving; nothing is lost and a re-run changes nothing.
+// The F18 fill (design.md 2.3): meeting chats from before F18 get their chat people.
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startAuthTestApp, type AuthTestApp } from "../../test-support/auth-app.ts";
-import { roomOfFive, withTicket } from "../../test-support/meetings-setup.ts";
+import { startAuthTestApp, testEmail, type AuthTestApp } from "../../test-support/auth-app.ts";
+import { chatPeople, scheduleMeeting, team } from "../../test-support/meeting-chat-setup.ts";
+import { joined, newDeviceKey, roomOfFive, withTicket, type TestMeeting } from "../../test-support/meetings-setup.ts";
+import { caller, newPerson } from "../../test-support/workspaces-setup.ts";
 
 let t: AuthTestApp;
 beforeAll(async () => {
@@ -63,5 +66,52 @@ describe("filling conversations", { timeout: 180_000 }, () => {
     // One conversation per meeting, and the re-run has nothing left to do.
     expect(await count(sql`select count(*) as n from conversations where meeting_id = ${r.meeting.id}`)).toBe(1);
     expect(await t.accounts.chatUpkeep.fillConversations()).toBe(0);
+  });
+});
+
+describe("filling chat people (F18)", { timeout: 120_000 }, () => {
+  it("TC-F18-08 [AC-F18-06] [AC-F18-14] [AC-F18-15] [AC-F18-16] meetings from before F18 get their chat people; a re-run changes nothing", async () => {
+    const { owner, members, workspaceId } = await team(t, "fill-people", 4);
+    const [invited, attendee, removed, former] = members;
+    if (!invited || !attendee || !removed || !former) throw new Error("people missing");
+    const outsider = await newPerson(t, "fill-people-outsider");
+    const meetingId = await scheduleMeeting(t, owner, workspaceId, [
+      { userId: invited.id },
+      { email: testEmail("fill-people-email") },
+    ]);
+    const details = await caller(t)(owner.token, "GET", `/api/v1/meetings/${meetingId}/schedule`);
+    const meeting = { id: meetingId, workspaceId, organizer: owner, ...details.json<Omit<TestMeeting, "id">>() };
+    await caller(t)(owner.token, "PATCH", `/api/v1/meetings/${meetingId}/options`, { lobbyBypass: "everyone" });
+    const host = await joined(t, meeting, owner);
+    await joined(t, meeting, attendee);
+    await joined(t, meeting, former);
+    await joined(t, meeting, outsider);
+    await joined(t, meeting, undefined, { deviceKey: newDeviceKey() });
+    const seat = await joined(t, meeting, removed);
+    await withTicket(t, host.ticket, {
+      method: "POST",
+      url: `/api/v1/calls/${host.call?.callId ?? ""}/participants/${seat.attendanceId}/remove`,
+    });
+    // As before F18: no chat people, and one attendee has since left the workspace (no F18 step ran).
+    await t.database.db.execute(sql`
+      delete from conversation_members where conversation_id in
+        (select id from conversations where meeting_id = ${meetingId})`);
+    await t.database.db.execute(
+      sql`delete from workspace_members where workspace_id = ${workspaceId} and user_id = ${former.id}`,
+    );
+
+    expect(await t.accounts.chatUpkeep.fillChatPeople()).toBeGreaterThanOrEqual(1);
+    const rows = await chatPeople(t, meetingId);
+    expect(Object.fromEntries([...rows.values()].map((r) => [r.userId, [r.state, r.external, r.inCall]]))).toEqual({
+      [owner.id]: ["accepted", false, true],
+      [invited.id]: ["accepted", false, false],
+      [attendee.id]: ["accepted", false, true],
+      [outsider.id]: ["accepted", true, true],
+      [removed.id]: ["removed", false, false],
+    });
+    expect(rows.get(removed.id)?.removedFromCall).toBe(true);
+    // A second run looks at nothing new and changes nothing.
+    expect(await t.accounts.chatUpkeep.fillChatPeople()).toBe(0);
+    expect(await chatPeople(t, meetingId)).toEqual(rows);
   });
 });
