@@ -17,19 +17,22 @@ export interface ConversationHeaderProps {
   status?: { value: ChatStatus; label: string } | null | undefined;
   /** Under the name: the status word, "6 people", or the meeting's time. */
   subtitle?: string | undefined;
-  calls: {
-    videoLabel: string;
-    audioLabel: string;
-    onVideo: () => void;
-    onAudio: () => void;
-    disabled?: boolean;
-    /** Why calls are off (read-only chat): the buttons' tooltip (AC-F15-02). */
-    disabledReason?: string | undefined;
-    /** While starting: the buttons can't be pressed again (AC-F15-18). */
-    pending?: boolean | undefined;
-    /** While the chat's call runs: Join instead of the two buttons (AC-F15-03). */
-    join?: { label: string; onJoin: () => void } | undefined;
-  };
+  /** Video and audio call buttons; meeting chats have none (F18). */
+  calls?:
+    | {
+        videoLabel: string;
+        audioLabel: string;
+        onVideo: () => void;
+        onAudio: () => void;
+        disabled?: boolean;
+        /** Why calls are off (read-only chat): the buttons' tooltip (AC-F15-02). */
+        disabledReason?: string | undefined;
+        /** While starting: the buttons can't be pressed again (AC-F15-18). */
+        pending?: boolean | undefined;
+        /** While the chat's call runs: Join instead of the two buttons (AC-F15-03). */
+        join?: { label: string; onJoin: () => void } | undefined;
+      }
+    | undefined;
   moreLabel: string;
   actions: MenuAction[];
 }
@@ -74,7 +77,7 @@ function CallButton({
   );
 }
 
-function CallButtons({ calls }: { calls: ConversationHeaderProps["calls"] }) {
+function CallButtons({ calls }: { calls: NonNullable<ConversationHeaderProps["calls"]> }) {
   if (calls.join) {
     return (
       <Button icon="camera" onClick={calls.join.onJoin}>
@@ -130,7 +133,7 @@ export function ConversationHeader(props: ConversationHeaderProps) {
         </h2>
         {props.subtitle ? <span className="text-[12px] text-ink-muted">{props.subtitle}</span> : null}
       </span>
-      <CallButtons calls={calls} />
+      {calls ? <CallButtons calls={calls} /> : null}
       {props.actions.length > 0 ? <ActionMenu actions={props.actions} label={props.moreLabel} /> : null}
     </header>
   );

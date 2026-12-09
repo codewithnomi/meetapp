@@ -1114,6 +1114,7 @@
       "in_meeting_only": "Chat is limited to the meeting.",
       "cancelled": "This meeting was cancelled."
     },
+    "meetingEmptyHint": "Messages here are seen by everyone invited and everyone who joins the meeting.",
     "hello": "Say hello to {{name}}",
     "helloHint": "Messages you send appear here.",
     "new": {

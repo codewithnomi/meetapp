@@ -162,3 +162,36 @@ describe("chat state", () => {
     expect(state.pinned).toEqual([]);
   });
 });
+
+describe("news that arrives twice (F18)", () => {
+  it("TC-F18-07 [AC-F18-09] [AC-F18-10] a message shows once and an older edit arriving late doesn't undo a newer one", () => {
+    const original = message();
+    const edited = { ...original, editedAt: original.createdAt, body: DOC };
+    let state = chatReducer(emptyChat, {
+      type: "event",
+      event: { seq: 5, type: "message_created", id: original.id, message: original },
+      mine: false,
+    });
+    // The same news through the call and through the live line.
+    state = chatReducer(state, {
+      type: "event",
+      event: { seq: 5, type: "message_created", id: original.id, message: original },
+      mine: false,
+    });
+    state = chatReducer(state, {
+      type: "event",
+      event: { seq: 7, type: "message_edited", id: original.id, message: edited },
+      mine: false,
+    });
+    // The first copy again, late: the edit stays.
+    state = chatReducer(state, {
+      type: "event",
+      event: { seq: 5, type: "message_created", id: original.id, message: original },
+      mine: false,
+    });
+    expect(state.messages).toHaveLength(1);
+    expect(state.messages[0]?.editedAt).toBe(original.createdAt);
+    expect(state.unread).toBe(1);
+    expect(state.lastSeq).toBe(7);
+  });
+});

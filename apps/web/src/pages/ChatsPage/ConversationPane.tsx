@@ -1,7 +1,8 @@
 // One open chat on the Chat screen (approved canvas F14Chat, AC-F14-19–21, 28, 29): the header with name,
 // status and calls, then the messages and composer shared with meeting chat. News arrives on the live
 // line; after a reconnect it catches up from its last news number; what is seen is marked read. A meeting
-// chat opens read-only with F03's after-meeting rules.
+// chat (F18) opens the same way, with the meeting's rules: no members, calls or polls outside a call, and
+// organizers may remove messages.
 import type { ChatEvent } from "@meetapp/contracts";
 import { ConversationHeader, Notice, SeenMark, TypingIndicator, type MenuAction } from "@meetapp/ui";
 import type { TFunction } from "i18next";
@@ -19,7 +20,7 @@ import {
   useTyping,
   type ChatItem,
 } from "../../features/chats/index.ts";
-import { conversationPlace, useChat, usePastChat } from "../../features/meetings/chat/index.ts";
+import { conversationPlace, useChat } from "../../features/meetings/chat/index.ts";
 import { ChatArea, useAttachments } from "../MeetingPage/index.ts";
 import { useCallButtons } from "./call-buttons.tsx";
 import { CallNoteActionsProvider } from "../../features/calls/index.ts";
@@ -36,7 +37,6 @@ function actionsOf(
   item: ChatItem,
   on: { change: (choice: Choice) => void; onDetails: () => void; block: () => void },
 ): MenuAction[] {
-  if (item.kind === "meeting") return [];
   const actions: MenuAction[] = [
     {
       id: "pin",
@@ -50,6 +50,7 @@ function actionsOf(
     },
     { id: "hide", label: t("chats.actions.hide"), onSelect: () => on.change({ hidden: true }) },
   ];
+  if (item.kind === "meeting") return actions;
   if (item.kind === "group") actions.push({ id: "details", label: t("chats.actions.details"), onSelect: on.onDetails });
   if (item.kind === "direct" && item.people[0]?.external) {
     actions.push({
@@ -86,7 +87,7 @@ function Header({
         photoUrl={item.people[0]?.photoUrl ?? null}
         status={item.kind === "direct" ? status : null}
         subtitle={subtitle}
-        calls={calling.calls}
+        calls={item.kind === "meeting" ? undefined : calling.calls}
         moreLabel={t("chats.more")}
         actions={actionsOf(t, item, { change, onDetails, block })}
       />
@@ -137,9 +138,10 @@ function useReadMark(conversationId: string, lastSeq: number) {
 }
 
 /** @mentions: the chat's people, by name (AC-F14-22). */
-function useMentions(conversationId: string, userId: string) {
+function useMentions(conversationId: string, userId: string, withMembers: boolean) {
   const { t } = useTranslation();
-  const members = useMembers(conversationId).data?.people ?? [];
+  // Meeting chats have no member list (F18 D099): no name suggestions there.
+  const members = useMembers(conversationId, withMembers).data?.people ?? [];
   return {
     listLabel: t("chats.mentionsLabel"),
     search: (query: string) =>
@@ -200,7 +202,8 @@ function LiveConversation({ item, userId, onFailed, onDetails }: PaneProps) {
   useCatchUpWhilePolling(catchUp);
   const typing = useTyping(item.id, userId);
   const seen = useSeen(item.id, chat.state.messages, userId);
-  const mentions = useMentions(item.id, userId);
+  const meeting = item.kind === "meeting";
+  const mentions = useMentions(item.id, userId, !meeting);
   const attachments = useAttachments(place);
   const writable = !item.readOnly;
   return (
@@ -224,8 +227,9 @@ function LiveConversation({ item, userId, onFailed, onDetails }: PaneProps) {
             : undefined
         }
         dropping={false}
-        rights={{ moderate: false, createPoll: writable, attach: writable }}
+        rights={{ moderate: item.moderate ?? false, createPoll: writable && !meeting, attach: writable }}
         title={item.title}
+        emptyHint={meeting ? t("chats.meetingEmptyHint") : undefined}
         onClose={() => undefined}
         onFailed={onFailed}
       />
@@ -233,27 +237,7 @@ function LiveConversation({ item, userId, onFailed, onDetails }: PaneProps) {
   );
 }
 
-function MeetingConversation({ item, onFailed }: { item: ChatItem; onFailed: () => void }) {
-  const chat = usePastChat(item.meetingId ?? "");
-  const calling = useCallButtons(item);
-  return (
-    <ChatArea
-      chat={chat}
-      header={<Header item={item} onDetails={() => undefined} calling={calling} />}
-      dropping={false}
-      rights={{ moderate: false, createPoll: false, attach: false }}
-      title={item.title}
-      onClose={() => undefined}
-      onFailed={onFailed}
-    />
-  );
-}
-
 export function ConversationPane(props: PaneProps) {
   // A new chat starts its own state (and line listening) when another one is opened.
-  return props.item.kind === "meeting" ? (
-    <MeetingConversation key={props.item.id} item={props.item} onFailed={props.onFailed} />
-  ) : (
-    <LiveConversation key={props.item.id} {...props} />
-  );
+  return <LiveConversation key={props.item.id} {...props} />;
 }

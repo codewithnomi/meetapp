@@ -100,3 +100,21 @@ describe("notice rules", () => {
     expect(decide(incoming({ quiet: true, message: mentioned }))).toEqual({ show: false });
   });
 });
+
+describe("meeting chats (F18)", () => {
+  const meeting = { title: "Weekly planning", kind: "meeting" as const, photoUrl: null };
+  it("TC-F18-50 [AC-F18-09] a message outside a call gives a card unless muted or in Do not disturb; a mention still does", () => {
+    expect(decide(incoming({ chat: { ...meeting, muted: false } }))).toEqual({
+      show: true,
+      mention: false,
+      text: "Hello there",
+    });
+    expect(decide(incoming({ chat: { ...meeting, muted: true } }))).toEqual({ show: false });
+    expect(decide(incoming({ chat: { ...meeting, muted: false }, quiet: true }))).toEqual({ show: false });
+    const mention = message({ body: paragraph({ type: "mention", userId: ME, name: "Me" }) });
+    expect(decide(incoming({ message: mention, chat: { ...meeting, muted: true } }))).toMatchObject({
+      show: true,
+      mention: true,
+    });
+  });
+});

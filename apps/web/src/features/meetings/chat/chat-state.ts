@@ -34,6 +34,11 @@ export interface ChatState {
   pollVersions: Record<string, number>;
   /** The newest messages could not be loaded; the panel offers Retry. */
   loadFailed: boolean;
+  /**
+   * F18: the news number last applied to each message. A meeting chat's news can arrive twice (through
+   * the call and the live line); an older one arriving late doesn't undo a newer one.
+   */
+  messageSeqs: Record<string, number>;
 }
 
 export const emptyChat: ChatState = {
@@ -48,6 +53,7 @@ export const emptyChat: ChatState = {
   tooFast: false,
   pollVersions: {},
   loadFailed: false,
+  messageSeqs: {},
 };
 
 export type ChatAction =
@@ -86,6 +92,8 @@ function applyEvent(state: ChatState, event: ChatEvent, mine: boolean): ChatStat
   }
   const message = event.message;
   if (!message) return { ...state, lastSeq };
+  if ((state.messageSeqs[message.id] ?? -1) >= event.seq) return { ...state, lastSeq };
+  const messageSeqs = { ...state.messageSeqs, [message.id]: event.seq };
   const isNew = event.type === "message_created" && !state.messages.some((m) => m.id === message.id);
   // Pin news says pinned or not, so a late or repeated packet changes nothing (verification round 1).
   const already = state.pinned.some((p) => p.id === message.id);
@@ -96,6 +104,7 @@ function applyEvent(state: ChatState, event: ChatEvent, mine: boolean): ChatStat
   return {
     ...state,
     lastSeq,
+    messageSeqs,
     // The server's copy can arrive before the "sent" answer: the "sending" copy goes at once.
     sending: state.sending.filter((item) => item.clientId !== message.clientId),
     messages: merge(state.messages, [message]),

@@ -155,6 +155,8 @@ export interface ChatAreaProps {
   header?: ReactNode;
   /** The panel's title; "Chat" by default, the meeting's title after it. */
   title?: string | undefined;
+  /** F18: the empty chat's hint on the Chat screen ("everyone invited and everyone who joins"). */
+  emptyHint?: string | undefined;
   onClose: () => void;
   onFailed: () => void;
 }
@@ -243,7 +245,7 @@ export function ChatArea(props: ChatAreaProps) {
         pinned={pinBar}
         empty={
           loaded && messages.length === 0 && sending.length === 0
-            ? { title: t("meetings.chat.emptyTitle"), hint: t("meetings.chat.emptyHint") }
+            ? { title: t("meetings.chat.emptyTitle"), hint: props.emptyHint ?? t("meetings.chat.emptyHint") }
             : undefined
         }
         messages={<AllMessages view={view} />}
