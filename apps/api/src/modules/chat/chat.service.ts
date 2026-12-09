@@ -83,6 +83,8 @@ export async function sendFrom(deps: ChatDeps, seat: ChatSeat, input: SendInput)
   const view = await viewOne(deps, saved.message, viewerOf(seat));
   if (saved.created) {
     await seat.deliver({ seq: saved.seq, type: "message_created", id: view.id, message: view });
+    // A scheduled meeting's chat shows in its chat people's lists from its first message (AC-F18-06).
+    if (saved.first && seat.meetingId) await deps.meetingListChanged(seat.conversationId, "added");
   }
   return view;
 }

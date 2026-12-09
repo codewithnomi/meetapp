@@ -46,6 +46,7 @@ import { createChatsPeopleService } from "./modules/chats/chats-people.service.t
 import { createChatsExtrasService } from "./modules/chats/chats-extras.service.ts";
 import { mayTypeIn } from "./modules/chats/chats-meeting-seat.ts";
 import { createChatsMeetingRepository } from "./modules/chats/chats-meeting.repository.ts";
+import { listMeetingChatOnCallEnd, meetingChatLive } from "./meeting-chat.ts";
 import { createChatsMessagesRepository } from "./modules/chats/chats-messages.repository.ts";
 import { createChatsMessagesService } from "./modules/chats/chats-messages.service.ts";
 import { createChatsGroupsRepository } from "./modules/chats/chats-groups.repository.ts";
@@ -133,7 +134,7 @@ function chatsDepsFor({ wiring, calls, chatDeps }: Omit<ChatsWiring, "chatAfter"
   return { chatsRepository, requestsDeps, messagesDeps, groupsDeps, presence, status, statusExpiry };
 }
 
-function chatsPieces({ wiring, calls, chatDeps, chatAfter }: ChatsWiring) {
+function chatsPieces({ wiring, calls, chatDeps }: ChatsWiring) {
   const { config, storage, outbox, redis } = wiring;
   const { chatsRepository, requestsDeps, messagesDeps, groupsDeps, presence, status, statusExpiry } = chatsDepsFor({
     wiring,
@@ -141,6 +142,7 @@ function chatsPieces({ wiring, calls, chatDeps, chatAfter }: ChatsWiring) {
     chatDeps,
   });
   const callPieces = chatCallsFor({ db: wiring.db, calls, chat: chatDeps.chat, messagesDeps });
+  listMeetingChatOnCallEnd(calls, messagesDeps.meetings, chatDeps.meetingListChanged);
   requestsDeps.calls.leftChat = callPieces.removal.leftChat;
   requestsDeps.calls.forgetPerson = callPieces.removal.forgetPerson;
   return {
@@ -149,7 +151,7 @@ function chatsPieces({ wiring, calls, chatDeps, chatAfter }: ChatsWiring) {
     /** Chats (F14): the list and starting chats; meeting chats come from F03's after-meeting rules. */
     chats: createChatsService({
       ...requestsDeps,
-      readableMeetings: (userId) => chatAfter.readable(userId),
+      meetings: messagesDeps.meetings,
       statuses: (viewer, ids) => status.visible(viewer, ids),
     }),
     chatsRequests: createChatsRequestsService(requestsDeps),
@@ -191,8 +193,6 @@ interface ChatsWiring {
 /** Meeting chat (F03): messages, what people do to them, polls and files. */
 function chatPieces(wiring: MeetingWiring, calls: CallsDeps) {
   const { config, db, storage } = wiring;
-  const live = createLivePublisher(wiring.redis);
-  calls.chatLost = (userId) => live.control(userId, { control: "refresh" });
   const chatDeps = {
     calls,
     chat: createChatRepository(db),
@@ -203,7 +203,7 @@ function chatPieces(wiring: MeetingWiring, calls: CallsDeps) {
     fileLinkSecret: keyFor(config, "chat-file-links-v1"),
     gifService: { apiUrl: config.GIF_API_URL, key: config.GIF_API_KEY },
     // F18 (AC-F18-10): in-call news also reaches chat people outside the call.
-    liveNews: (conversationId: string, event: ChatEvent) => live.news(conversationId, event),
+    ...meetingChatLive(wiring.redis, db, calls),
   };
   const chatAfter = createChatAfterService({ ...chatDeps, after: createChatAfterRepository(db) });
   return {

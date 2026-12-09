@@ -42,7 +42,10 @@ async function modeChanged(deps: UpkeepDeps, meetingId: string, byName: string):
   const view = await viewOne(deps, saved.message);
   const event = { seq: saved.seq, type: "chat_mode_changed" as const, id: view.id, message: view };
   if (call) await broadcast(deps, call.id, event);
-  if (saved.message.conversationId) await deps.liveNews(saved.message.conversationId, event);
+  if (saved.message.conversationId) {
+    await deps.liveNews(saved.message.conversationId, event);
+    await deps.meetingListChanged(saved.message.conversationId, "changed");
+  }
 }
 
 type StoredFile = { storageKey: string; previewKey: string | null };

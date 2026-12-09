@@ -41,7 +41,16 @@ export const CHATS_LIMITS = {
 } as const;
 
 /** Why a chat is read-only (the app's note): a block, outside chat off, the other person left. */
-export const READ_ONLY_REASONS = ["blocked", "outside_off", "left_workspace", "left"] as const;
+export const READ_ONLY_REASONS = [
+  "blocked",
+  "outside_off",
+  "left_workspace",
+  "left",
+  // F18 meeting chats: chat Off, In-meeting only (organizers outside a call), cancelled meeting.
+  "chat_off",
+  "in_meeting_only",
+  "cancelled",
+] as const;
 export type ReadOnlyReason = (typeof READ_ONLY_REASONS)[number];
 
 export const LIST_FILTERS = ["all", "unread", "chats", "meetings"] as const;
@@ -88,6 +97,8 @@ export const conversationListItemSchema = z
     /** The starter's side of an unanswered request: "Waiting for <name> to accept" or, after 30 days,
      * "<name> didn't accept" (AC-F14-10, 12). A deleted request still reads "waiting" (AC-F14-11). */
     request: z.enum(["waiting", "not_accepted"]).nullable(),
+    /** F18: meeting chats the person organizes: they may remove anyone's message. */
+    moderate: z.boolean().optional(),
   })
   .meta({ id: "ConversationListItem" });
 export type ConversationListItem = z.infer<typeof conversationListItemSchema>;

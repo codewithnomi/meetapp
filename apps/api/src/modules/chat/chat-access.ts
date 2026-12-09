@@ -34,6 +34,11 @@ export interface ChatDeps {
    * the call see what is written in it (AC-F18-10). Only lines allowed to read the chat follow it.
    */
   liveNews: (conversationId: string, event: ChatEvent) => Promise<void>;
+  /**
+   * F18: a meeting chat appeared (its first message) or changed (setting, call ended) for its chat
+   * people: their lists and lines re-read it (design 4.3).
+   */
+  meetingListChanged: (conversationId: string, change: "added" | "changed") => Promise<void>;
 }
 
 /**

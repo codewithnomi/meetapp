@@ -10,19 +10,15 @@ import { readOnlyReason } from "./chats-readonly.ts";
 import type { ChatsRepository, Conversation, ConversationMember } from "./chats.repository.ts";
 import { groupFull } from "./chats-groups.service.ts";
 import { assertReachable, requestCutoff, startExternalDirect, type RequestsDeps } from "./chats-requests.service.ts";
-
-interface ReadableMeeting {
-  id: string;
-  workspaceId: string;
-  title: string;
-}
+import { meetingReason, type MeetingListRow } from "./chats-meeting-list.ts";
+import type { ChatsMeetingRepository } from "./chats-meeting.repository.ts";
 
 export interface ChatsDeps extends RequestsDeps {
   chats: ChatsRepository;
   /** Statuses `viewer` may see (AC-F14-26). */
   statuses: (viewer: string, userIds: string[]) => Promise<Map<string, Status>>;
-  /** Meetings whose chat the person may read now (F03's rules, AC-F14-28). */
-  readableMeetings: (userId: string) => Promise<ReadableMeeting[]>;
+  /** F18: meeting chats from their chat people (design 4.3). */
+  meetings: ChatsMeetingRepository;
 }
 
 /** The person's own choices for a chat; a field left out stays as it is. */
@@ -44,6 +40,7 @@ interface Entry {
   conversation: Conversation;
   member?: ConversationMember;
   meetingTitle?: string;
+  meeting?: MeetingListRow;
 }
 
 const photoOf = (person: Person) =>
@@ -104,6 +101,8 @@ type ListFacts = Awaited<ReturnType<typeof directFacts>>;
 
 /** The note a read-only chat shows (AC-F14-13, 18, 27, 34); meeting chats follow F03's rules. */
 function reasonFor(entry: Entry, userId: string, people: Person[], facts: ListFacts): ReadOnlyReason | null {
+  const outsideAllowed = facts.outsideAllowed.get(entry.conversation.workspaceId) ?? true;
+  if (entry.meeting) return meetingReason(entry.meeting, outsideAllowed);
   if (!entry.member) return null;
   if (entry.member.state !== "accepted") return "left";
   const mine = people.filter((p) => p.conversationId === entry.conversation.id);
@@ -158,6 +157,7 @@ async function build(deps: ChatsDeps, userId: string, entries: Entry[]): Promise
       readOnly: reasonFor(entry, userId, people, facts) !== null,
       readOnlyReason: reasonFor(entry, userId, people, facts),
       request: requestOf(entry, others, now),
+      ...(entry.meeting ? { moderate: entry.meeting.organizer } : {}),
     };
     const activity = (last?.createdAt ?? entry.conversation.createdAt).getTime();
     return {
@@ -189,13 +189,14 @@ async function list(
 ) {
   const { userId, workspaceId } = membership;
   const rows = await deps.chats.listRows(userId, workspaceId, membership.kind === "personal");
-  const meetings = (await deps.readableMeetings(userId)).filter((m) => m.workspaceId === workspaceId);
-  const meetingConversations = await deps.chats.meetingConversations(meetings.map((m) => m.id));
+  const meetingRows = await deps.meetings.listRows(userId, workspaceId, membership.kind === "personal");
   const entries: Entry[] = [
     ...rows,
-    ...meetingConversations.map((conversation) => ({
-      conversation,
-      meetingTitle: meetings.find((m) => m.id === conversation.meetingId)?.title ?? "",
+    ...meetingRows.map((meeting) => ({
+      conversation: meeting.conversation,
+      member: meeting.member,
+      meetingTitle: meeting.meetingTitle,
+      meeting,
     })),
   ];
   const built = (await build(deps, userId, entries)).sort(byListOrder);
@@ -259,26 +260,19 @@ async function setMine(deps: ChatsDeps, userId: string, conversationId: string, 
 /** "Seen" for the others, live: only when receipts apply (AC-F14-24); the line drops it for people
  * with receipts off. */
 async function tellRead(deps: ChatsDeps, conversation: Conversation, userId: string, seq: number) {
-  if (conversation.kind === "meeting" || !(await deps.chats.readReceipts(userId))) return;
+  if (!(await deps.chats.readReceipts(userId))) return;
   const members = (await deps.chats.peopleOf([conversation.id])).filter((p) => p.state === "accepted");
-  if (conversation.kind === "group" && members.length > CHATS_LIMITS.seenGroupMax) return;
+  if (conversation.kind !== "direct" && members.length > CHATS_LIMITS.seenGroupMax) return;
   await deps.live.read(conversation.id, userId, seq);
 }
 
-/** "Read up to here" for a chat the person is in, or a meeting chat they may read (AC-F14-02, 24). */
+/** "Read up to here" for a chat the person is in, meeting chats included (AC-F14-02, 24; F18 4.3). */
 async function markRead(deps: ChatsDeps, userId: string, conversationId: string, seq: number) {
   const row = await deps.chats.member(conversationId, userId);
-  if (row) {
-    await deps.chats.markRead({ conversationId, workspaceId: row.conversation.workspaceId, userId, seq });
-    // Someone asked to join (a pending request) may read the preview, but sends no "Seen" (AC-F14-24).
-    if (row.member.state === "accepted") await tellRead(deps, row.conversation, userId, seq);
-    return;
-  }
-  const readable = await deps.readableMeetings(userId);
-  const meetingChats = await deps.chats.meetingConversations(readable.map((m) => m.id));
-  const meeting = meetingChats.find((c) => c.id === conversationId);
-  if (!meeting) throw notFound();
-  await deps.chats.markRead({ conversationId, workspaceId: meeting.workspaceId, userId, seq });
+  if (!row) throw notFound();
+  await deps.chats.markRead({ conversationId, workspaceId: row.conversation.workspaceId, userId, seq });
+  // Someone asked to join (a pending request) may read the preview, but sends no "Seen" (AC-F14-24).
+  if (row.member.state === "accepted") await tellRead(deps, row.conversation, userId, seq);
 }
 
 export function createChatsService(deps: ChatsDeps) {

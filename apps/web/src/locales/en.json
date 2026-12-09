@@ -1109,7 +1109,10 @@
       "blocked": "You can't send messages in this chat.",
       "outside_off": "Chat with people outside the workspace is turned off.",
       "left_workspace": "This person is no longer in the workspace.",
-      "left": "You're no longer in this chat."
+      "left": "You're no longer in this chat.",
+      "chat_off": "Chat is turned off for this meeting.",
+      "in_meeting_only": "Chat is limited to the meeting.",
+      "cancelled": "This meeting was cancelled."
     },
     "hello": "Say hello to {{name}}",
     "helloHint": "Messages you send appear here.",
@@ -1211,6 +1214,9 @@
       "outside_off": "Calls with people outside the workspace are turned off.",
       "left_workspace": "This person is no longer in the workspace.",
       "left": "You're no longer in this chat.",
+      "chat_off": "Chat is turned off for this meeting.",
+      "in_meeting_only": "Chat is limited to the meeting.",
+      "cancelled": "This meeting was cancelled.",
       "pending": "You can call once they accept your chat request."
     },
     "failed": {
