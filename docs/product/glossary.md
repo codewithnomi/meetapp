@@ -73,3 +73,4 @@ Words used in MeetApp's documents and code, in plain English.
 - **Meeting link (`meetapp://m/<code>`):** a link that opens MeetApp at that meeting's Join a meeting form; it never joins by itself.
 - **Status set by hand:** Available, Busy, Do not disturb, Be right back or Appear away, chosen from your picture or the menu bar for a time; then it goes back to automatic.
 - **Do not disturb (MeetApp's own):** a status set by hand that silences notification cards; calls still ring. Not the same as the computer's Focus mode.
+| **Chat people** | The people of a meeting's chat (F18): the organizer, co-organizers, invited members, and signed-in people who were in a call of the meeting. They find it in the Chat list and may write outside calls while the chat setting is On. |

@@ -51,6 +51,7 @@ meetapp/
 │   │       ├── server.ts          Starts the server
 │   │       ├── meetings.ts        Wires the meeting and call modules together (F02)
 │   │       ├── chat-calls.ts      Wires chat calls, ringing and ring targets (F15)
+│   │       ├── meeting-chat.ts    Wires meeting chat news on the live line and list news (F18)
 │   │       ├── config/            Settings from .env, validated at start
 │   │       ├── plugins/           Error handler, logging, metrics, API docs; sign-in (auth.ts setup, auth-routes.ts allow-list, auth-providers.ts Google/Microsoft, auth-bridges.ts what services need, auth-adapter.ts stores session tokens as SHA-256 fingerprints (D048), session.ts), rate-limit.ts, workspace-access.ts, idempotency.ts, html-page.ts (the shared frame of the hand-off and invitation pages) (F01); meeting-ticket.ts (the X-Meeting-Ticket header, F02)
 │   │       ├── modules/           One folder per business area:
@@ -61,7 +62,7 @@ meetapp/
 │   │       │   │   ├── meetings.repository.ts   Database access only
 │   │       │   │   └── meetings.*.test.ts
 │   │       │   ├── chat/      In-meeting chat: messages, reactions, pins, polls, files, GIFs (F03)
-│   │       │   ├── chats/     Chats (F14): conversations, requests, groups, blocks, the live line (`/api/v1/realtime`), status and mentions
+│   │       │   ├── chats/     Chats (F14): conversations, requests, groups, blocks, the live line (`/api/v1/realtime`), status and mentions; F18: chats-meeting-seat.ts, chats-meeting.repository.ts, chats-meeting-list.ts (meeting chats outside a call)
 │   │       │   ├── scheduling/ Scheduled meetings and the calendar (F13): scheduling.* (create, read, details, repeat rules in scheduling.recurrence.ts, calendar files in scheduling.ics.ts, emails in scheduling.mail.ts), scheduling-changes.* (edit, cancel, answers), reminders.* (the minute job, due, dismiss), scheduling-upkeep.ts (organizer leaving, 30-day privacy sweep); wired in src/scheduling.ts
 │   │       │   └── calls/     Joining, the lobby, in-call controls, ending (F02): calls.permissions.ts (the role table),
 │   │       │                  F15: chat-calls.* (start, join, the running call), ring.* and ring.types.ts (ringing, accept, decline, cancel), add-people.service.ts, ring-targets.ts, ring-state.ts, call-rings.repository.ts, call-rate.ts, call-end.service.ts, call-removal.service.ts, transfer.*
