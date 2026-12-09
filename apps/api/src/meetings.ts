@@ -44,6 +44,7 @@ import type { LiveKitProvider } from "./providers/livekit.ts";
 import { createChatsRepository } from "./modules/chats/chats.repository.ts";
 import { createChatsPeopleService } from "./modules/chats/chats-people.service.ts";
 import { createChatsExtrasService } from "./modules/chats/chats-extras.service.ts";
+import { createChatsMeetingRepository } from "./modules/chats/chats-meeting.repository.ts";
 import { createChatsMessagesRepository } from "./modules/chats/chats-messages.repository.ts";
 import { createChatsMessagesService } from "./modules/chats/chats-messages.service.ts";
 import { createChatsGroupsRepository } from "./modules/chats/chats-groups.repository.ts";
@@ -123,6 +124,7 @@ function chatsDepsFor({ wiring, calls, chatDeps }: Omit<ChatsWiring, "chatAfter"
     statuses: (viewer: string, ids: string[]) => status.visible(viewer, ids),
     meetingChat: chatDeps,
     messages: createChatsMessagesRepository(db),
+    meetings: createChatsMeetingRepository(db),
     // News goes out on the live line (D064); apps also catch up from the saved news.
     publish: (conversationId: string, event: ChatEvent) => requestsDeps.live.news(conversationId, event),
   };

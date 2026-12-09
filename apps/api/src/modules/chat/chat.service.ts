@@ -6,7 +6,7 @@ import { documentPlainText, type ChatMessageView, type MessageDocument, type Sti
 import { AppError } from "../../plugins/errors.ts";
 import { RATE_RULES } from "../../plugins/rate-limit.ts";
 import { notFound } from "../calls/admission.ts";
-import { AttachmentsNotYoursError } from "./chat.repository.ts";
+import { AttachmentsNotYoursError, MeetingChatClosedError } from "./chat.repository.ts";
 import { invalid, parseCursor, pinnedViews, viewOne, viewsOf, type ChatDeps } from "./chat-access.ts";
 import { meetingSeat, seatSender, viewerOf, type ChatSeat } from "./chat-seat.ts";
 
@@ -49,6 +49,12 @@ async function takeMessageTurn(deps: ChatDeps, person: string): Promise<void> {
 }
 
 /** Saves and delivers a message from this seat: text, files, a GIF or a sticker (F03 AC-03; F14 AC-19). */
+/** A meeting chat closed for writing while the message was being saved (F18 TC-F18-66). */
+const closedError = (reason: MeetingChatClosedError["reason"]) =>
+  reason === "cancelled"
+    ? new AppError(403, "CHAT_MEETING_CANCELLED", "This meeting was cancelled.")
+    : new AppError(403, "CHAT_OFF", "Chat is turned off for this meeting.");
+
 export async function sendFrom(deps: ChatDeps, seat: ChatSeat, input: SendInput) {
   // Text, files, or both, or a GIF, or a sticker; an empty message is refused (AC-F03-03).
   const { attachmentIds, ...content } = contentOf(input, seat);
@@ -71,6 +77,7 @@ export async function sendFrom(deps: ChatDeps, seat: ChatSeat, input: SendInput)
     )
     .catch((error: unknown) => {
       if (error instanceof AttachmentsNotYoursError) throw invalid();
+      if (error instanceof MeetingChatClosedError) throw closedError(error.reason);
       throw error;
     });
   const view = await viewOne(deps, saved.message, viewerOf(seat));

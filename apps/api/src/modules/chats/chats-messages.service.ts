@@ -8,7 +8,10 @@ import { AppError } from "../../plugins/errors.ts";
 import type { ChatDeps } from "../chat/chat-access.ts";
 import { deleteAs, editAs, reactAs, unreactAs } from "../chat/chat-actions.service.ts";
 import { CHAT_FILE_BYTES, type ChatSeat } from "../chat/chat-seat.ts";
+import type { OutsideCallAction } from "../chat/chat.permissions.ts";
 import { eventsFor, oneFor, pageFor, readable, sendFrom, type SendInput } from "../chat/chat.service.ts";
+import { meetingSeat } from "./chats-meeting-seat.ts";
+import type { ChatsMeetingRepository } from "./chats-meeting.repository.ts";
 import { cleanMentions, seenApplies } from "./chats-mentions.ts";
 import type { ChatsMessagesRepository } from "./chats-messages.repository.ts";
 import type { Conversation, ConversationMember } from "./chats.repository.ts";
@@ -24,6 +27,8 @@ export interface MessagesDeps extends RequestsDeps {
   statuses: (viewer: string, userIds: string[]) => Promise<Map<string, Status>>;
   /** Delivers news to the members' live lines (T9); saved news is caught up meanwhile. */
   publish: (conversationId: string, event: ChatEvent) => Promise<void>;
+  /** F18: what a meeting chat's rights need to know (chat people, setting, call). */
+  meetings: ChatsMeetingRepository;
 }
 
 const notFound = () => new AppError(404, "NOT_FOUND", "Not found.");
@@ -100,8 +105,38 @@ export async function seatIn(deps: MessagesDeps, userId: string, conversationId:
   return { seat, conversation, people, other, readReceipts: me?.readReceipts ?? true };
 }
 
+/**
+ * The seat for a route that also serves meeting chats (F18 design 4.1, D099): a meeting chat answers
+ * with the meeting seat for `meeting`, any other chat with the member seat for `chat`.
+ */
+export async function seatFor(
+  deps: MessagesDeps,
+  userId: string,
+  conversationId: string,
+  actions: { chat: ChatsAction; meeting: OutsideCallAction },
+) {
+  const meeting = await meetingSeat(deps, userId, conversationId, actions.meeting);
+  if (!meeting) {
+    const place = await seatIn(deps, userId, conversationId, actions.chat);
+    return { ...place, kind: place.conversation.kind };
+  }
+  const people = await deps.chats.peopleOf([conversationId]);
+  const me = await deps.messages.person(userId);
+  return {
+    seat: meeting.seat,
+    kind: "meeting" as const,
+    people,
+    other: undefined,
+    readReceipts: me?.readReceipts ?? true,
+  };
+}
+
 /** At most 10 messages before the other person accepts (AC-F14-12). */
-async function checkRequestLimit(deps: MessagesDeps, userId: string, place: Awaited<ReturnType<typeof seatIn>>) {
+async function checkRequestLimit(
+  deps: MessagesDeps,
+  userId: string,
+  place: Pick<Awaited<ReturnType<typeof seatIn>>, "other" | "seat">,
+) {
   const { other, seat } = place;
   if (!other || (other.state !== "pending" && other.state !== "declined")) return;
   const since = other.requestedAt ?? new Date(0);
@@ -116,7 +151,7 @@ const mentionable = (people: { userId: string; state: string }[]) =>
 
 /** An edit is cleaned like a new message: mentions of non-members become text (AC-F14-22). */
 async function edit(deps: MessagesDeps, on: OnMessage, body: MessageDocument) {
-  const place = await seatIn(deps, on.userId, on.conversationId, "editOwn");
+  const place = await seatFor(deps, on.userId, on.conversationId, { chat: "editOwn", meeting: "editOwn" });
   const cleaned = cleanMentions(body, mentionable(place.people));
   return editAs(deps.meetingChat, place.seat, on.messageId, {
     body: cleaned.document,
@@ -125,7 +160,7 @@ async function edit(deps: MessagesDeps, on: OnMessage, body: MessageDocument) {
 }
 
 async function send(deps: MessagesDeps, userId: string, conversationId: string, input: SendInput) {
-  const place = await seatIn(deps, userId, conversationId, "send");
+  const place = await seatFor(deps, userId, conversationId, { chat: "send", meeting: "send" });
   await checkRequestLimit(deps, userId, place);
   const members = mentionable(place.people);
   const cleaned = input.body ? cleanMentions(input.body, members) : undefined;
@@ -140,11 +175,15 @@ async function send(deps: MessagesDeps, userId: string, conversationId: string, 
 
 /** Who has seen a message (AC-F14-24); `null` when receipts don't apply. */
 async function seen(deps: MessagesDeps, userId: string, conversationId: string, messageId: string) {
-  const { seat, conversation, readReceipts } = await seatIn(deps, userId, conversationId, "read");
+  const {
+    seat,
+    kind: chatKind,
+    readReceipts,
+  } = await seatFor(deps, userId, conversationId, { chat: "read", meeting: "read" });
   const message = await readable(deps.meetingChat, seat, messageId);
   if (!message) throw notFound();
   const readers = await deps.messages.readers(conversationId);
-  const kind = conversation.kind === "direct" ? "direct" : "group";
+  const kind = chatKind === "direct" ? "direct" : "group";
   const facts = { kind, members: readers.length, readerOn: true, senderOn: readReceipts } as const;
   if (!seenApplies(facts)) return { people: null };
   const people = readers
@@ -175,9 +214,26 @@ async function members(deps: MessagesDeps, userId: string, conversationId: strin
 
 type OnMessage = { userId: string; conversationId: string; messageId: string };
 
+/**
+ * The seat for deleting: own messages need the right to write; in a meeting chat an organizer may still
+ * remove any message when writing is closed (chat Off, F18 D099), so that is tried second.
+ */
+async function deleteSeat(deps: MessagesDeps, { userId, conversationId }: OnMessage) {
+  try {
+    return (await seatFor(deps, userId, conversationId, { chat: "deleteOwn", meeting: "deleteOwn" })).seat;
+  } catch (error) {
+    if (!(error instanceof AppError) || error.status !== 403) throw error;
+    const moderator = await seatFor(deps, userId, conversationId, { chat: "deleteOwn", meeting: "deleteAny" }).catch(
+      () => undefined,
+    );
+    if (!moderator) throw error;
+    return moderator.seat;
+  }
+}
+
 export function createChatsMessagesService(deps: MessagesDeps) {
-  const seat = async (userId: string, conversationId: string, action: ChatsAction) =>
-    (await seatIn(deps, userId, conversationId, action)).seat;
+  const seat = async (userId: string, conversationId: string, action: ChatsAction & OutsideCallAction) =>
+    (await seatFor(deps, userId, conversationId, { chat: action, meeting: action })).seat;
   const chat = deps.meetingChat;
   return {
     send: (userId: string, conversationId: string, input: SendInput) => send(deps, userId, conversationId, input),
@@ -188,8 +244,7 @@ export function createChatsMessagesService(deps: MessagesDeps) {
     events: async (userId: string, conversationId: string, after: number) =>
       eventsFor(chat, await seat(userId, conversationId, "read"), after),
     edit: (on: OnMessage, body: MessageDocument) => edit(deps, on, body),
-    delete: async ({ userId, conversationId, messageId }: OnMessage) =>
-      deleteAs(chat, await seat(userId, conversationId, "deleteOwn"), messageId),
+    delete: async (on: OnMessage) => deleteAs(chat, await deleteSeat(deps, on), on.messageId),
     react: async ({ userId, conversationId, messageId }: OnMessage, emoji: string) =>
       reactAs(chat, await seat(userId, conversationId, "react"), messageId, emoji),
     unreact: async ({ userId, conversationId, messageId }: OnMessage, emoji: string) =>

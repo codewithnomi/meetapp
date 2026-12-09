@@ -62,3 +62,14 @@ export async function setInvitees(t: AuthTestApp, owner: Person, meetingId: stri
   });
   if (answer.statusCode !== 200) throw new Error(`update answered ${String(answer.statusCode)}: ${answer.body}`);
 }
+
+/** A short message body. */
+export const TEXT = { v: 1, blocks: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] };
+
+/** The meeting's chat conversation id. */
+export async function chatOf(t: AuthTestApp, meetingId: string): Promise<string> {
+  const result = await t.database.db.execute(sql`select id from conversations where meeting_id = ${meetingId}`);
+  const [row] = result.rows as { id: string }[];
+  if (!row) throw new Error("no meeting chat");
+  return row.id;
+}

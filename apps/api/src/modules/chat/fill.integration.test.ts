@@ -80,7 +80,8 @@ describe("filling chat people (F18)", { timeout: 120_000 }, () => {
       { email: testEmail("fill-people-email") },
     ]);
     const details = await caller(t)(owner.token, "GET", `/api/v1/meetings/${meetingId}/schedule`);
-    const meeting = { id: meetingId, workspaceId, organizer: owner, ...details.json<Omit<TestMeeting, "id">>() };
+    const { link, meetingNumber, passcode } = details.json<Pick<TestMeeting, "link" | "meetingNumber" | "passcode">>();
+    const meeting = { id: meetingId, workspaceId, organizer: owner, link, meetingNumber, passcode };
     await caller(t)(owner.token, "PATCH", `/api/v1/meetings/${meetingId}/options`, { lobbyBypass: "everyone" });
     const host = await joined(t, meeting, owner);
     await joined(t, meeting, attendee);

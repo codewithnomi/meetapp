@@ -1,6 +1,15 @@
 // Chat storage (F03 design.md sections 3.2–3.4 and 4). Database access only: every query is limited
 // to one meeting, which the service reached through the caller's ticket (S2).
-import { type Database, type Executor, chatEvents, chatMessages, conversations, type ChatMessage } from "@meetapp/db";
+import {
+  type Database,
+  type Executor,
+  chatEvents,
+  chatMessages,
+  conversations,
+  meetings,
+  meetingSchedules,
+  type ChatMessage,
+} from "@meetapp/db";
 import { meetingConversation, meetingOf, type ChatPlace } from "./meeting-conversation.repository.ts";
 
 export type { ChatPlace };
@@ -76,8 +85,42 @@ export class AttachmentsNotYoursError extends Error {
   }
 }
 
+/** Thrown inside the save when a meeting chat was closed for writing meanwhile (F18 design 3). */
+export class MeetingChatClosedError extends Error {
+  readonly reason: "chat_off" | "cancelled";
+  constructor(reason: "chat_off" | "cancelled") {
+    super("the meeting chat is closed for writing");
+    this.name = "MeetingChatClosedError";
+    this.reason = reason;
+  }
+}
+
+/**
+ * A message written in a meeting chat from outside its call (no join, not an app note) is saved only if
+ * the chat is still On and the meeting isn't cancelled. Both rows are held while saving, so a setting
+ * change or a cancel waits for it and a message can't slip in after either (F18 TC-F18-66).
+ */
+async function checkStillOpen(tx: Executor, message: NewChatMessage) {
+  const fromOutside = message.meetingId && !message.senderAttendanceId && message.kind !== "system";
+  if (!fromOutside) return;
+  const meetingId = message.meetingId ?? "";
+  const [row] = await tx
+    .select({ chatMode: meetings.chatMode })
+    .from(meetings)
+    .where(eq(meetings.id, meetingId))
+    .for("share");
+  if (row?.chatMode !== "on") throw new MeetingChatClosedError("chat_off");
+  const [schedule] = await tx
+    .select({ cancelledAt: meetingSchedules.cancelledAt })
+    .from(meetingSchedules)
+    .where(eq(meetingSchedules.meetingId, meetingId))
+    .for("share");
+  if (schedule?.cancelledAt) throw new MeetingChatClosedError("cancelled");
+}
+
 async function insertMessage(db: Database, message: NewChatMessage, eventType: string, attachmentIds: string[] = []) {
   return db.transaction(async (tx) => {
+    await checkStillOpen(tx, message);
     const conversationId =
       message.conversationId ??
       (await meetingConversation(tx, message.workspaceId, meetingOf({ meetingId: message.meetingId ?? null })));

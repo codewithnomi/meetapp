@@ -3,7 +3,7 @@
 // Own database; needs the local services.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startAuthTestApp, type AuthTestApp } from "../../test-support/auth-app.ts";
-import { chatPeople, scheduleMeeting, setInvitees, team } from "../../test-support/meeting-chat-setup.ts";
+import { chatOf, chatPeople, scheduleMeeting, setInvitees, team } from "../../test-support/meeting-chat-setup.ts";
 import { joined, meetingWithTeam, withTicket, type TestMeeting } from "../../test-support/meetings-setup.ts";
 import { caller, newPerson, seedWorkspace, type Person } from "../../test-support/workspaces-setup.ts";
 
@@ -16,6 +16,9 @@ afterAll(async () => {
 }, 60_000);
 
 const SLOW = { timeout: 60_000 };
+/** What the person gets when they open the meeting's chat from the Chat screen. */
+const opens = async (who: Person, meetingId: string) =>
+  (await caller(t)(who.token, "GET", `/api/v1/conversations/${await chatOf(t, meetingId)}/messages`)).statusCode;
 
 /** The scheduled meeting as the join helpers need it (link from its details). */
 async function joinable(owner: Person, meetingId: string, workspaceId: string): Promise<TestMeeting> {
@@ -43,10 +46,14 @@ describe("losing the chat", () => {
       expect(rows.get(never.id)?.state).toBe("removed");
       expect(rows.get(co.id)?.state).toBe("removed");
       expect(rows.get(was.id)).toMatchObject({ state: "accepted", inCall: true });
+      expect([await opens(never, meetingId), await opens(co, meetingId), await opens(was, meetingId)]).toEqual([
+        404, 404, 200,
+      ]);
 
       await setInvitees(t, owner, meetingId, [{ userId: never.id }]);
       rows = await chatPeople(t, meetingId);
       expect(rows.get(never.id)?.state).toBe("accepted");
+      expect(await opens(never, meetingId)).toBe(200);
     },
   );
 
@@ -75,6 +82,7 @@ describe("losing the chat", () => {
       expect(rows.get(invited.id)).toMatchObject({ state: "removed", removedFromCall: true });
       expect(rows.get(walkIn.id)).toMatchObject({ state: "removed", removedFromCall: true });
       expect(rows.get(leaver.id)).toMatchObject({ state: "removed", removedFromCall: false });
+      for (const person of [invited, walkIn, leaver]) expect(await opens(person, meetingId)).toBe(404);
     },
   );
 
@@ -124,6 +132,11 @@ describe("losing the chat", () => {
       expect((await chatPeople(t, invitedTo)).get(member.id)?.state).toBe("removed");
       expect((await chatPeople(t, attended.id)).get(member.id)?.state).toBe("removed");
       expect((await chatPeople(t, elsewhere)).get(member.id)?.state).toBe("accepted");
+      expect([
+        await opens(member, invitedTo),
+        await opens(member, attended.id),
+        await opens(member, elsewhere),
+      ]).toEqual([404, 404, 200]);
     },
   );
 
@@ -141,5 +154,6 @@ describe("losing the chat", () => {
     const rows = await chatPeople(t, meeting.id);
     expect(rows.get(member.id)?.state).toBe("removed");
     expect(rows.get(outsider.id)).toMatchObject({ state: "accepted", external: true });
+    expect(await opens(outsider, meeting.id)).toBe(200);
   });
 });

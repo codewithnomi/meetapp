@@ -1,11 +1,13 @@
-// Meeting chats in the chat list (F18 design.md 2.1, 4.3; AC-F18-06): when a scheduled meeting's chat
-// counts as having a first message. Real routes and database. Own database; needs the local services.
+// Meeting chats in the chat list (F18 design.md 2.1, 4.3; AC-F18-06, 08): when a scheduled meeting's
+// chat counts as having a first message, and external people when outside chat is off. Real routes and database. Own database; needs the local services.
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { workspaces } from "@meetapp/db";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startAuthTestApp, type AuthTestApp } from "../../test-support/auth-app.ts";
-import { roomOfFive, withTicket, type Joined } from "../../test-support/meetings-setup.ts";
-import type { Person } from "../../test-support/workspaces-setup.ts";
+import { chatOf, TEXT } from "../../test-support/meeting-chat-setup.ts";
+import { joined, meetingWithTeam, roomOfFive, withTicket, type Joined } from "../../test-support/meetings-setup.ts";
+import { caller, errorCode, newPerson, type Person } from "../../test-support/workspaces-setup.ts";
 
 let t: AuthTestApp;
 beforeAll(async () => {
@@ -15,7 +17,6 @@ afterAll(async () => {
   await t.close();
 }, 60_000);
 
-const TEXT = { v: 1, blocks: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] };
 const headers = (person: Person) => ({ origin: "app://meetapp", authorization: `Bearer ${person.token}` });
 
 const send = (who: Joined, callId: string) =>
@@ -51,5 +52,32 @@ describe("a meeting chat's first message", { timeout: 60_000 }, () => {
     expect(first).not.toBeNull();
     expect((await send(r.host, r.callId)).statusCode).toBe(200);
     expect(await firstMessageAt(r.meeting.id)).toEqual(first);
+  });
+});
+
+describe("external people when outside chat is off", () => {
+  it("TC-F18-24 [AC-F18-08] they read but can't write outside a call; members still write", async () => {
+    const { meeting, organizer, members } = await meetingWithTeam(t, "outside-off", 1, { lobbyBypass: "everyone" });
+    const [member] = members;
+    if (!member) throw new Error("member missing");
+    const outsider = await newPerson(t, "outside-off-ext");
+    const host = await joined(t, meeting, organizer);
+    await joined(t, meeting, member);
+    await joined(t, meeting, outsider);
+    await withTicket(t, host.ticket, { method: "POST", url: `/api/v1/calls/${host.call?.callId ?? ""}/end` });
+    await t.database.db
+      .update(workspaces)
+      .set({ allowOutsideChat: false })
+      .where(eq(workspaces.id, meeting.workspaceId));
+    const chat = await chatOf(t, meeting.id);
+    const write = (who: Person) =>
+      caller(t)(who.token, "POST", `/api/v1/conversations/${chat}/messages`, { clientId: randomUUID(), body: TEXT });
+
+    const refused = await write(outsider);
+    expect(refused.statusCode).toBe(403);
+    expect(errorCode(refused)).toBe("CHAT_OUTSIDE_OFF");
+    expect((await caller(t)(outsider.token, "GET", `/api/v1/conversations/${chat}/messages`)).statusCode).toBe(200);
+    // Someone external being in it doesn't lock the chat for members.
+    expect((await write(member)).statusCode).toBe(200);
   });
 });
