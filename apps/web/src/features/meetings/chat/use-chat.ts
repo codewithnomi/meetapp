@@ -3,17 +3,9 @@
 // id made here, so a retry never makes a copy (AC-F03-05). "Not sent" after the 10-second limit.
 import type { ChatEvent, ChatMessageView } from "@meetapp/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { ApiError } from "../../api/index.ts";
-import {
-  eventsAfter,
-  messagesPage,
-  oneMessage,
-  pastPlace,
-  recentMeetingChats,
-  sendMessage,
-  type ChatPlace,
-} from "./chat-api.ts";
+import { eventsAfter, messagesPage, oneMessage, recentMeetingChats, sendMessage, type ChatPlace } from "./chat-api.ts";
 import {
   asSeenBy,
   chatReducer,
@@ -157,28 +149,6 @@ export function useChat(place: ChatPlace, initial: ChatState = emptyChat) {
 }
 
 export type Chat = ReturnType<typeof useChat>;
-
-const nothing = () => undefined;
-const openChat: ChatState = { ...emptyChat, open: true };
-
-/** A past meeting's chat, read-only (AC-F03-42): pages only, nothing live; "catch up" reloads the newest. */
-export function usePastChat(meetingId: string): Chat {
-  const place = useMemo(() => pastPlace(meetingId), [meetingId]);
-  const { state, dispatch, loadNewest, loadOlder, reload } = usePages(place, openChat);
-  const markDeleted = (id: string) => dispatch({ type: "deleted", id });
-  return {
-    place,
-    state,
-    onEvent: nothing,
-    send: nothing,
-    retry: nothing,
-    loadOlder,
-    catchUp: loadNewest,
-    setOpen: nothing,
-    reload,
-    markDeleted,
-  };
-}
 
 /** Past meetings whose chat the viewer may open, for the meetings list (AC-F03-42). */
 export const useRecentMeetingChats = () => useQuery({ queryKey: ["meeting-chats"], queryFn: recentMeetingChats });

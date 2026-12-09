@@ -1,11 +1,10 @@
 // "Recent meetings" on the Meetings screen (F03 design.md 2.2, AC-F03-42): past meetings the person
-// took part in whose chat they may still read, each with Open chat. The chat opens read-only beside
-// the list; organizers and co-organizers may still remove a message. F06 moves this into the library.
+// took part in, each with Open chat, which opens the meeting's chat on the Chat screen (F18 AC-F18-01).
+// F06 moves this into the library.
 import type { RecentMeetingChats } from "@meetapp/contracts";
 import { Button } from "@meetapp/ui";
 import { useTranslation } from "react-i18next";
-import { usePastChat, useRecentMeetingChats } from "../../features/meetings/chat/index.ts";
-import { ChatArea } from "../MeetingPage/index.ts";
+import { useRecentMeetingChats } from "../../features/meetings/chat/index.ts";
 
 export type PastMeeting = RecentMeetingChats["meetings"][number];
 
@@ -46,30 +45,5 @@ export function RecentMeetings({ onOpen }: { onOpen: (meeting: PastMeeting) => v
         </ul>
       ) : null}
     </section>
-  );
-}
-
-/** A past meeting's chat beside the list, read-only (AC-F03-42). */
-export function PastChat({
-  meeting,
-  onClose,
-  onFailed,
-}: {
-  meeting: PastMeeting;
-  onClose: () => void;
-  onFailed: () => void;
-}) {
-  const chat = usePastChat(meeting.id);
-  return (
-    <aside className="flex w-90 shrink-0 flex-col border-l border-line">
-      <ChatArea
-        chat={chat}
-        dropping={false}
-        title={meeting.title}
-        rights={{ moderate: meeting.organizer, createPoll: false, attach: false }}
-        onClose={onClose}
-        onFailed={onFailed}
-      />
-    </aside>
   );
 }

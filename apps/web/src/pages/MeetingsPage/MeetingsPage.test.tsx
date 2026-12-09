@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeAuth, PAT, renderWithApp } from "../../features/auth/fake-auth.tsx";
 import { never } from "../../features/meetings/fake-visit.ts";
+import { useChatCall } from "../../features/calls/index.ts";
 import { useVisit } from "../../features/meetings/index.ts";
 import { CurrentWorkspaceProvider } from "../../features/workspaces/index.ts";
 import { fakeApi, IDS, json, refuse } from "../../features/workspaces/fake-api.ts";
@@ -161,5 +162,35 @@ describe("TC-F13-38 the Upcoming card", () => {
     open();
     expect(await screen.findByText("Upcoming meetings couldn't load.", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload upcoming" })).toBeInTheDocument();
+  });
+});
+
+describe("recent meetings (F18)", () => {
+  it("TC-F18-49 [AC-F18-01] Open chat shows the meeting's chat on the Chat screen", async () => {
+    const chat = "00000000-0000-4000-8000-0000000000c9";
+    fakeApi({
+      "/api/v1/me/meeting-chats": () =>
+        json({
+          meetings: [
+            {
+              id: "00000000-0000-4000-8000-0000000000e9",
+              workspaceId: IDS.aria,
+              title: "Weekly planning",
+              lastJoinedAt: "2026-12-01T10:00:00.000Z",
+              organizer: false,
+              conversationId: chat,
+            },
+          ],
+        }),
+    });
+    const onNavigate = vi.fn();
+    renderWithApp(
+      <CurrentWorkspaceProvider>
+        <MeetingsPage onNavigate={onNavigate} onPreJoin={vi.fn()} />
+      </CurrentWorkspaceProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Open chat of Weekly planning" }));
+    expect(onNavigate).toHaveBeenCalledWith("chat");
+    expect(useChatCall.getState().takeBackTo()).toBe(chat);
   });
 });

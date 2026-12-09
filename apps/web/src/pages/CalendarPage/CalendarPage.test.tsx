@@ -197,30 +197,12 @@ describe("a meeting's details", () => {
     });
   });
 
-  const chatsPath = `/api/v1/workspaces/${IDS.aria}/conversations`;
   const CHAT = "00000000-0000-4000-8000-0000000000c1";
-  const meetingChat = {
-    id: CHAT,
-    kind: "meeting",
-    meetingId: MEETING,
-    title: "Weekly planning",
-    people: [],
-    status: null,
-    lastMessage: null,
-    unread: 0,
-    mentioned: false,
-    pinned: false,
-    muted: false,
-    readOnly: true,
-    readOnlyReason: null,
-    request: null,
-  };
 
-  it("TC-F13-24 [AC-F13-04] someone who joined the meeting gets Chat, which opens the meeting's chat", async () => {
+  it("TC-F13-24 TC-F18-48 [AC-F13-04] [AC-F18-01] someone who may open the meeting's chat gets Chat, which opens it", async () => {
     fakeApi({
       [calendarPath(IDS.aria)]: () => json({ occurrences: [now], truncated: false }),
-      [`/api/v1/meetings/${MEETING}/schedule`]: () => json(details),
-      [chatsPath]: () => json({ conversations: [meetingChat], unreadChats: 0 }),
+      [`/api/v1/meetings/${MEETING}/schedule`]: () => json({ ...details, chatId: CHAT }),
     });
     const onNavigate = vi.fn();
     renderWithApp(
@@ -235,11 +217,10 @@ describe("a meeting's details", () => {
     expect(useChatCall.getState().takeBackTo()).toBe(CHAT);
   });
 
-  it("TC-F13-24 [AC-F13-04] someone who hasn't joined the meeting gets no Chat (F03's rules, D096)", async () => {
+  it("TC-F13-24 TC-F18-48 [AC-F13-04] [AC-F18-03] no chatId (In-meeting only outside a call, or not a chat person): no Chat", async () => {
     fakeApi({
       [calendarPath(IDS.aria)]: () => json({ occurrences: [now], truncated: false }),
-      [`/api/v1/meetings/${MEETING}/schedule`]: () => json(details),
-      [chatsPath]: () => json({ conversations: [{ ...meetingChat, meetingId: IDS.aria }], unreadChats: 0 }),
+      [`/api/v1/meetings/${MEETING}/schedule`]: () => json({ ...details, chatId: null }),
     });
     open();
     await userEvent.click(await screen.findByRole("button", { name: /^Weekly planning/ }));

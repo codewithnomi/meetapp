@@ -1,6 +1,6 @@
 // The details of the meeting clicked in the calendar (F13 AC-F13-03, 05, 26, 27, 31): when and how it
-// repeats, Join (5 minutes before until the end), Chat for someone who may read the meeting's chat (F03's
-// rules, AC-F13-04), the person's answer, the link, ID and passcode, who
+// repeats, Join (5 minutes before until the end), Chat for someone who may open the meeting's chat now
+// (F18 AC-F18-01, the details' chatId), the person's answer, the link, ID and passcode, who
 // answered what (outside addresses only for organizers), and the notes. Organizers can edit, cancel and
 // send failed invites again (AC-F13-18, 20, 31); a repeating meeting asks "this one or the series" first.
 import { MeetingDetailsPanel, Spinner, type DetailsPerson } from "@meetapp/ui";
@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import { CancelDialog } from "./CancelDialog.tsx";
 import { ScopeDialog, type Scope } from "./ScopeDialog.tsx";
 import { useChatCall } from "../../features/calls/index.ts";
-import { useChatList } from "../../features/chats/index.ts";
 import { spacedMeetingNumber, useFindMeeting, type PreJoinState } from "../../features/meetings/index.ts";
 import {
   formatRange,
@@ -22,7 +21,6 @@ import {
   type ScheduleDetails,
   type TimeFormat,
 } from "../../features/scheduling/index.ts";
-import { useCurrentWorkspace } from "../../features/workspaces/index.ts";
 
 type Answer = Exclude<InviteAnswer, "none">;
 const ANSWERS: Answer[] = ["accepted", "tentative", "declined"];
@@ -104,13 +102,10 @@ function useJoin(link: string | undefined, onPreJoin: DetailsPaneProps["onPreJoi
 }
 
 /**
- * Opens the meeting's chat, or undefined when the person may not read it. The chat list holds exactly the
- * meeting chats the server lets this person read (F03's rules), and the side menu's badge already loads it.
+ * Opens the meeting's chat, or undefined when the person may not open it now. The details name the chat
+ * only then (F18 AC-F18-01, 03: invited people before the first message too).
  */
-function useOpenChat(meetingId: string, onChat: DetailsPaneProps["onChat"]) {
-  const { current } = useCurrentWorkspace();
-  const list = useChatList(current?.id, "all", "").data?.conversations;
-  const chatId = list?.find((item) => item.meetingId === meetingId)?.id;
+function openChat(chatId: string | null | undefined, onChat: DetailsPaneProps["onChat"]) {
   if (!chatId) return undefined;
   return () => {
     useChatCall.getState().openChat(chatId);
@@ -193,7 +188,7 @@ export function DetailsPane({ occurrence, format, online, onClose, onPreJoin, on
   const actions = useActions(occurrence, onEdit);
   const resend = useResendInvites(occurrence.meetingId);
   const join = useJoin(details.data?.link, onPreJoin);
-  const chat = useOpenChat(occurrence.meetingId, onChat);
+  const chat = openChat(details.data?.chatId, onChat);
   const d = details.data;
   if (!d) return <Spinner label={t("calendar.details.loading")} />;
   const mine = occurrence.myAnswer ?? d.myAnswer;

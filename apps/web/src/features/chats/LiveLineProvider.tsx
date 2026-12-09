@@ -72,8 +72,10 @@ export function LiveLineProvider({ children }: { children: ReactNode }) {
       if (message.t === "polling") setPolling(message.on);
       // A fresh line starts normal again; the server says so if it still can't pass news on.
       if (message.t === "connected") setPolling(false);
-      // The list's order, unread counts and requests change with these (AC-F14-01, 02, 10).
-      if (message.t === "list" || message.t === "news" || message.t === "connected" || message.t === "status") {
+      // The list's order, unread counts and requests change with these (AC-F14-01, 02, 10); an invite or a
+      // calendar change can add or take away a meeting chat (F18 AC-F18-06, 14).
+      const chatsChange = ["list", "news", "connected", "status", "calendar", "invited"].includes(message.t);
+      if (chatsChange) {
         void queries.invalidateQueries({ queryKey: ["chats"] });
       }
     });

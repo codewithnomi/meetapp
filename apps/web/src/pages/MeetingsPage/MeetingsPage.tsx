@@ -22,10 +22,10 @@ import {
   type AppScreen,
 } from "../../features/workspaces/index.ts";
 import { GET_LINK_ID, LinkReadyDialog } from "./LinkReadyDialog.tsx";
-import { useCurrentCall } from "../../features/calls/index.ts";
+import { useChatCall, useCurrentCall } from "../../features/calls/index.ts";
 import { useLeaveFirst } from "../../features/call-windows/index.ts";
 import { UpcomingMeetings } from "./UpcomingMeetings.tsx";
-import { PastChat, RecentMeetings, type PastMeeting } from "./RecentMeetings.tsx";
+import { RecentMeetings, type PastMeeting } from "./RecentMeetings.tsx";
 
 export interface MeetingsPageProps {
   onNavigate: (screen: AppScreen) => void;
@@ -176,7 +176,6 @@ function MeetingsMain({
   onPreJoin,
   onCreated,
   onOpenPast,
-  failed,
   onBackToCall,
 }: {
   onNavigate: MeetingsPageProps["onNavigate"];
@@ -184,7 +183,6 @@ function MeetingsMain({
   onBackToCall: MeetingsPageProps["onBackToCall"];
   onCreated: (meeting: MeetingCreated) => void;
   onOpenPast: (meeting: PastMeeting) => void;
-  failed: boolean;
 }) {
   const { t } = useTranslation();
   const { current } = useCurrentWorkspace();
@@ -215,7 +213,6 @@ function MeetingsMain({
         />
       ) : null}
       <JoinMeetingForm onFound={onPreJoin} note={t("meetings.join.guestNote")} />
-      {failed ? <Notice tone="danger">{t("meetings.recent.failed")}</Notice> : null}
       <RecentMeetings onOpen={onOpenPast} />
     </main>
   );
@@ -226,8 +223,6 @@ export function MeetingsPage({ onNavigate, onPreJoin, onBackToCall }: MeetingsPa
   const nameOf = useWorkspaceName();
   const [ready, setReady] = useState<MeetingCreated>();
   const [optionsFor, setOptionsFor] = useState<string>();
-  const [past, setPast] = useState<PastMeeting>();
-  const [failed, setFailed] = useState(false);
   return (
     <WorkspaceShell screen="meetings" onNavigate={onNavigate}>
       <div className="flex min-h-0 flex-1">
@@ -236,12 +231,12 @@ export function MeetingsPage({ onNavigate, onPreJoin, onBackToCall }: MeetingsPa
           onPreJoin={onPreJoin}
           onBackToCall={onBackToCall}
           onCreated={setReady}
-          onOpenPast={(meeting) => (setFailed(false), setPast(meeting))}
-          failed={failed}
+          onOpenPast={(meeting) => {
+            // F18: the meeting's chat opens on the Chat screen, writable as its rules allow.
+            useChatCall.getState().openChat(meeting.conversationId);
+            onNavigate("chat");
+          }}
         />
-        {past ? (
-          <PastChat key={past.id} meeting={past} onClose={() => setPast(undefined)} onFailed={() => setFailed(true)} />
-        ) : null}
       </div>
       {ready ? (
         <LinkReadyDialog

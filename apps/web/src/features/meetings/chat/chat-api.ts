@@ -24,10 +24,6 @@ export const callPlace = (visit: Joined): ChatPlace => ({
   attendanceId: visit.attendanceId,
   callId: visit.call?.callId,
 });
-export const pastPlace = (meetingId: string): ChatPlace => ({
-  path: `/api/v1/meetings/${meetingId}/chat`,
-  headers: {},
-});
 
 /** A one-to-one or group chat (F14): signed-in routes, the viewer known by their account. */
 export const conversationPlace = (conversationId: string, userId: string): ChatPlace => ({
