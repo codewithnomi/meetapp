@@ -74,6 +74,109 @@ function canAfterMeeting(action: ChatAction, facts: ChatFacts): boolean {
   return action === "setMode" && isOrganizer(facts.role);
 }
 
+/** What chat people may ask for in a meeting chat outside a call (F18 design.md 3). */
+export const OUTSIDE_CALL_ACTIONS = [
+  "read",
+  "download",
+  "send",
+  "react",
+  "attach",
+  "editOwn",
+  "deleteOwn",
+  "typing",
+  "deleteAny",
+  "pin",
+  "setMode",
+  "markRead",
+  "mute",
+  "pinChat",
+  "hide",
+  // Group-chat and call tools meeting chats never have (D099).
+  "chatCall",
+  "createPoll",
+  "vote",
+  "closeAnyPoll",
+  "members",
+  "addPeople",
+  "removePeople",
+  "rename",
+  "leave",
+  "requests",
+] as const;
+export type OutsideCallAction = (typeof OUTSIDE_CALL_ACTIONS)[number];
+
+/** Where a person stands in a meeting chat, read fresh for each request (F18 design.md 3). */
+export interface OutsideCallFacts {
+  /** Has an accepted chat-people row. */
+  chatPerson: boolean;
+  /** The organizer, or a co-organizer who is still a workspace member. */
+  organizer: boolean;
+  /** The meeting's chat setting now (one for the whole series). */
+  mode: ChatMode;
+  /** The meeting or series is cancelled, or its organizer left the workspace (AC-F18-13). */
+  stopped: boolean;
+  /** Not a member of the meeting's workspace. */
+  external: boolean;
+  /** The workspace turned off chat with people outside it (AC-F14-27). */
+  outsideOff: boolean;
+  callRunning: boolean;
+  /** This person is in the running call. */
+  inCall: boolean;
+}
+
+/** Why an action is refused, which the routes turn into 404 or a 403 with a reason. */
+export type OutsideCallRefusal = "not_found" | "chat_off" | "in_meeting_only" | "cancelled" | "outside_off";
+
+const OUTSIDE_WRITES: ReadonlySet<OutsideCallAction> = new Set([
+  "send",
+  "react",
+  "attach",
+  "editOwn",
+  "deleteOwn",
+  "typing",
+]);
+const OWN_CHAT: ReadonlySet<OutsideCallAction> = new Set(["read", "download", "markRead", "mute", "pinChat", "hide"]);
+
+/** Reading: chat people, except that In-meeting only keeps the chat inside the call (AC-F18-03). */
+function readsOutsideCall(facts: OutsideCallFacts): boolean {
+  if (!facts.chatPerson) return false;
+  return facts.mode !== "in_meeting" || facts.inCall || (!facts.callRunning && facts.organizer);
+}
+
+/** The reason a write is refused to someone who may read, or null when it is allowed. */
+function writeRefusal(facts: OutsideCallFacts): OutsideCallRefusal | null {
+  if (facts.mode === "off") return "chat_off";
+  if (facts.mode === "in_meeting") return "in_meeting_only";
+  if (facts.stopped) return "cancelled";
+  if (facts.external && facts.outsideOff) return "outside_off";
+  return null;
+}
+
+/** The organizer tools: remove (also with Off, D099), pin (On only) and the setting. */
+function organizerRefusal(action: OutsideCallAction, facts: OutsideCallFacts): OutsideCallRefusal | null {
+  if (!facts.organizer) return "not_found";
+  if (facts.stopped) return "cancelled";
+  if (action === "pin" && facts.mode !== "on") return facts.mode === "off" ? "chat_off" : "in_meeting_only";
+  return null;
+}
+
+/**
+ * Why a chat person may not do `action` in a meeting chat outside a call (or someone outside the call
+ * while one runs), or null when they may (F18 design.md 3; AC-F18-01–05, 08, 13). People in the call
+ * use `canChat` with their ticket.
+ */
+export function outsideCallRefusal(action: OutsideCallAction, facts: OutsideCallFacts): OutsideCallRefusal | null {
+  if (action === "setMode") return facts.chatPerson ? organizerRefusal(action, facts) : "not_found";
+  if (!readsOutsideCall(facts)) return "not_found";
+  if (OWN_CHAT.has(action)) return null;
+  if (OUTSIDE_WRITES.has(action)) return writeRefusal(facts);
+  if (action === "deleteAny" || action === "pin") return organizerRefusal(action, facts);
+  return "not_found";
+}
+
+export const canOutsideCall = (action: OutsideCallAction, facts: OutsideCallFacts): boolean =>
+  outsideCallRefusal(action, facts) === null;
+
 /**
  * Whether a person may do `action` in this meeting's chat. Own-message edits are further limited to
  * the call the message was sent in, which the service checks with the message's `call_id`.

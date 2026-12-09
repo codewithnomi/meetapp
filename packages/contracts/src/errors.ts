@@ -53,6 +53,9 @@ export const ERROR_CODES = [
   "CHAT_READ_ONLY",
   "CHAT_OUTSIDE_OFF",
   "CHAT_REQUEST_LIMIT",
+  // F18: meeting chats outside a call.
+  "CHAT_IN_MEETING_ONLY",
+  "CHAT_MEETING_CANCELLED",
   // F15: calls from chats.
   "CALL_FULL",
   "CALL_ENDED",
