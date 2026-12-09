@@ -114,7 +114,8 @@ export async function reactAs(deps: ChatDeps, seat: ChatSeat, messageId: string,
   if (!emoji) throw invalid();
   const message = await messageFor(deps, seat, messageId);
   await takeReactionTurn(deps, seat.limitKey);
-  const seq = await deps.actions.addReaction(message, { who: seat.who, name: seat.name }, emoji);
+  const account = seat.who.attendanceId ? seat.userId : null;
+  const seq = await deps.actions.addReaction(message, { who: seat.who, name: seat.name, account }, emoji);
   if (seq !== undefined) await announce(deps, seat, { seq, type: "reactions_changed", message });
 }
 

@@ -189,6 +189,7 @@ interface ChatsWiring {
 /** Meeting chat (F03): messages, what people do to them, polls and files. */
 function chatPieces(wiring: MeetingWiring, calls: CallsDeps) {
   const { config, db, storage } = wiring;
+  const live = createLivePublisher(wiring.redis);
   const chatDeps = {
     calls,
     chat: createChatRepository(db),
@@ -198,6 +199,8 @@ function chatPieces(wiring: MeetingWiring, calls: CallsDeps) {
     voterSecret: keyFor(config, "chat-poll-voters-v1"),
     fileLinkSecret: keyFor(config, "chat-file-links-v1"),
     gifService: { apiUrl: config.GIF_API_URL, key: config.GIF_API_KEY },
+    // F18 (AC-F18-10): in-call news also reaches chat people outside the call.
+    liveNews: (conversationId: string, event: ChatEvent) => live.news(conversationId, event),
   };
   const chatAfter = createChatAfterService({ ...chatDeps, after: createChatAfterRepository(db) });
   return {

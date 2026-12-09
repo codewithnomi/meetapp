@@ -57,8 +57,27 @@ async function fillBatch(db: Database, ids: string[]): Promise<void> {
     on conflict (conversation_id, user_id) do nothing`);
 }
 
+/**
+ * Reactions made in calls before F18 get the reactor's account (D099), one per person and emoji, so they
+ * show as theirs on the Chat screen. Safe to run again.
+ */
+async function fillReactionAccounts(db: Database): Promise<void> {
+  await db.execute(sql`
+    update chat_reactions r set user_id = picked.user_id, updated_at = now()
+    from (
+      select distinct on (r2.message_id, a.user_id, r2.emoji) r2.id, a.user_id
+      from chat_reactions r2 join call_attendances a on a.id = r2.attendance_id
+      where r2.user_id is null and a.user_id is not null
+        and not exists (select 1 from chat_reactions o
+          where o.message_id = r2.message_id and o.emoji = r2.emoji and o.user_id = a.user_id)
+      order by r2.message_id, a.user_id, r2.emoji, r2.created_at
+    ) picked
+    where r.id = picked.id`);
+}
+
 /** Fills every meeting chat that has no chat people yet; returns how many chats it looked at. */
 export async function fillMeetingChatPeople(db: Database): Promise<number> {
+  await fillReactionAccounts(db);
   let after = "00000000-0000-0000-0000-000000000000";
   let looked = 0;
   for (;;) {

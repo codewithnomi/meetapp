@@ -50,8 +50,8 @@ Not in the migration (the `db-migration` skill: backfills are separate and re-ru
 - **Stopped** (AC-F18-13): the meeting's schedule is cancelled (`meeting_schedules.cancelled_at`) or the organizer isn't a workspace member (`organizerIsMember`). Link expiry doesn't stop the chat. `setMode` refuses a stopped meeting (the `managed` check gains it).
 - Files: a meeting chat's total becomes 2 GB (`CHAT_FILE_BYTES`) in and outside calls (AC-F18-17).
 
-### 2.5 Reactions and "mine" by account in calls (D099)
-In a meeting call the seat today names a signed-in person only by their join (`who.userId: null`), so a reaction made in a call wasn't theirs on the Chat screen. F18 sets `who.userId = attendance.userId` for signed-in people in calls (guests stay join-only). Reactions, pins and votes save both; the fill-in step copies `user_id` onto existing meeting reactions from their join; "mine" matches the account when there is one, else the join (`chat-access.ts`, web `chat-state.ts`). Message edits already work (`sender_user_id` is filled).
+### 2.5 Reactions by account in calls (D099)
+In a meeting call a chat row names a signed-in person by their join (F03, D066's `Who` is one or the other). Changing that everywhere would touch every F03 action, so F18 does the narrow part: a reaction made in a call by a signed-in person also stores their account (`chat_reactions.user_id`). On the Chat screen it then shows as theirs, they can remove it, and F14's one-per-person rule stops a second one. Guests stay join-only. Old meeting reactions get the account from their join in the fill-in step (one per person and emoji). Message edits and deletes already match by account (`sender_user_id`). Pins and votes stay join-named (polls are call-only; pins are organizer tools).
 
 ## 3. Rules (who may do what)
 `chat.permissions.ts` keeps F03's during-call table and replaces `canAfterMeeting` with **`canOutsideCall(action, facts)`**. Facts: `chatPerson` (accepted row), `organizer` (organizer, or co-organizer who is still a workspace member), `mode`, `stopped`, `external`, `outsideOff`, `callRunning`, `inCall`.
@@ -81,7 +81,7 @@ Errors: `404 NOT_FOUND` when not a chat person or not allowed to read; `403 CHAT
 - `activeConversationIds` keeps direct and group chats as they are and, for meeting chats, returns only those where `canOutsideCall("read")` holds right now (one query joining the meeting, its running call and the person's attendance). Typing in a meeting chat checks the send rule.
 - **Refresh triggers:** a `refresh` control (F14 mechanism: the line re-reads what it follows within 2 seconds) is published to the people affected by: a call of the meeting starting or ending (every end path), admission to a call, a chat-setting change, the meeting stopping, and any row change. With In-meeting only, a call starting makes invitees' lines drop the meeting chat before its first in-call message.
 - **Safety net:** every line also refreshes what it follows every 60 seconds, so a lost Redis message can't keep someone following (S1).
-- During a call, F03's in-call news is **also** published on the conversation channel; only lines allowed to read follow it, so In-meeting only stays inside the call.
+- During a call, F03's in-call news is **also** published on the conversation channel (`ChatDeps.liveNews`, from the call seat's `deliver`); only lines allowed to read follow it (4.2), so In-meeting only stays inside the call.
 - **Duplicates:** the same news can reach a window by the call and by the line. The web chat state keeps the last applied `seq` per message and ignores older or equal ones (today it keeps the last arrival).
 
 ### 4.3 Chat list

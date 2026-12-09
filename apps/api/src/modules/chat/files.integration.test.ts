@@ -11,6 +11,7 @@ import { EXE, OLD_OFFICE, PDF, officeFile, png } from "../../test-support/sample
 import { errorCode } from "../../test-support/workspaces-setup.ts";
 import { LINK_SECONDS, createChatFilesService } from "./chat-files.service.ts";
 import { MAX_FILE_BYTES } from "./chat-files.ts";
+import { CHAT_FILE_BYTES } from "./chat-seat.ts";
 
 let t: AuthTestApp;
 beforeAll(async () => {
@@ -191,10 +192,10 @@ describe("limits", { timeout: 120_000 }, () => {
     expect(errorCode(await upload(again, r.callId, PDF, "a.pdf"))).toBe("CHAT_FILE_RATE");
   });
 
-  it("TC-F03-60 [AC-F03-34] a meeting holds 500 MB of files, unsent ones included, even when uploads race", async () => {
+  it("TC-F03-60 [AC-F03-34] [AC-F18-17] a meeting holds 2 GB of files (F18), unsent ones included, even when uploads race", async () => {
     const r = await room("full");
     // Fill the meeting with records just under the limit, then race two real uploads for the last space.
-    const used = 500 * 1024 * 1024 - PDF.length * 1.5;
+    const used = CHAT_FILE_BYTES - PDF.length * 1.5;
     // Rows carry their conversation since F14 (the fill step gives older ones theirs).
     const conversationId = await t.accounts.chatDeps.chat.conversationOf(r.meeting.workspaceId, r.meeting.id);
     await t.database.db.insert(chatAttachments).values({

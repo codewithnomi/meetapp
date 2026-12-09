@@ -36,7 +36,6 @@ export interface ChatSeat {
   deliver: (event: ChatEvent) => Promise<void>;
 }
 
-const MEETING_FILE_BYTES = 500 * 1024 * 1024;
 export const CHAT_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** The viewer key for "mine": the join in meetings, the account in chats. */
@@ -58,7 +57,8 @@ export function joinSeat(actor: Actor, extras: Pick<ChatSeat, "callId" | "mayDel
     limitKey: personKey(attendance),
     allowGifs: row.allowGifs,
     ownAnyTime: false,
-    maxChatFileBytes: MEETING_FILE_BYTES,
+    // F18 (AC-F18-17): a meeting chat holds 2 GB of files, as a chat, in and outside calls.
+    maxChatFileBytes: CHAT_FILE_BYTES,
     manager: ["organizer", "co_organizer"].includes(roleOf(attendance, row)),
     window: { from: null, until: null, untilSeq: null },
     ...extras,
@@ -78,7 +78,10 @@ export async function meetingSeat(deps: ChatDeps, callId: string, ticketHash: st
     callId,
     mayDeleteAny: can("deleteAny"),
     mayAttach: can("attach"),
-    deliver: (event) => broadcast(deps, callId, event),
+    deliver: async (event) => {
+      await broadcast(deps, callId, event);
+      await deps.liveNews(actor.conversationId, event);
+    },
   });
 }
 

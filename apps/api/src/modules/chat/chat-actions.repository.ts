@@ -55,7 +55,7 @@ async function deleteMessage(db: Database, conversationId: string, id: string, b
 async function addReaction(
   db: Database,
   message: ChatMessage,
-  person: { who: Who; name: string },
+  person: { who: Who; name: string; account?: string | null },
   emoji: string,
 ): Promise<number | undefined> {
   return db.transaction(async (tx) => {
@@ -68,7 +68,9 @@ async function addReaction(
         workspaceId: message.workspaceId,
         messageId: message.id,
         attendanceId: person.who.attendanceId,
-        userId: person.who.userId,
+        // F18 (D099): a signed-in person's reaction in a call also names their account, so it is theirs
+        // on the Chat screen too, and they can't add a second one there.
+        userId: person.who.userId ?? person.account ?? null,
         emoji,
         reactorName: person.name,
       })
@@ -140,7 +142,7 @@ export function createChatActionsRepository(db: Database) {
         return row ? { row, seq: await recordEvent(tx, where(row), "message_edited", { id }) } : undefined;
       }),
     delete: (conversationId: string, id: string, by: Who) => deleteMessage(db, conversationId, id, by),
-    addReaction: (message: ChatMessage, person: { who: Who; name: string }, emoji: string) =>
+    addReaction: (message: ChatMessage, person: { who: Who; name: string; account?: string | null }, emoji: string) =>
       addReaction(db, message, person, emoji),
     removeReaction: (message: ChatMessage, who: Who, emoji: string) => removeReaction(db, message, who, emoji),
     pin: (message: ChatMessage, by: Who) => pin(db, message, by),

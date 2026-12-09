@@ -29,6 +29,11 @@ export interface ChatDeps {
   gifService: { apiUrl: string; key: string | undefined };
   /** Keys the poll voter hash (design 3.7): never stored with the votes. */
   voterSecret: string;
+  /**
+   * F18: news of a meeting chat also goes on the conversation's live-line channel, so chat people outside
+   * the call see what is written in it (AC-F18-10). Only lines allowed to read the chat follow it.
+   */
+  liveNews: (conversationId: string, event: ChatEvent) => Promise<void>;
 }
 
 /**
