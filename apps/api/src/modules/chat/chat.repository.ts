@@ -108,6 +108,13 @@ async function insertMessage(db: Database, message: NewChatMessage, eventType: s
     if (!(await claimAttachments(tx, claim))) throw new AttachmentsNotYoursError();
     // The chat list orders chats by their newest activity (F14 AC-F14-01).
     await tx.update(conversations).set({ lastMessageAt: saved.createdAt }).where(eq(conversations.id, conversationId));
+    // App notes (setting changes, "left", calls) don't make a scheduled meeting's chat appear (F18 AC-F18-06).
+    if (saved.kind !== "system") {
+      await tx
+        .update(conversations)
+        .set({ firstMessageAt: saved.createdAt })
+        .where(and(eq(conversations.id, conversationId), isNull(conversations.firstMessageAt)));
+    }
     const seq = await recordEvent(tx, saved, eventType, { id: saved.id });
     return { message: saved, created: true as const, seq };
   });

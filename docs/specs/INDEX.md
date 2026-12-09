@@ -14,7 +14,7 @@
 | F04 | Desktop app | 1 | approved | approved | approved | approved | done | PASS 2026-11-13 (verification.md) |
 | F17 | Browse during a call | 1 | approved | approved | approved | approved | done | verification.md |
 | F13 | Scheduling & calendar | 1 | approved | approved | approved | approved | in progress | - |
-| F18 | Meeting chat before and after | 1 | approved | approved | approved | approved | not started | - |
+| F18 | Meeting chat before and after | 1 | approved | approved | approved | approved | in progress | - |
 | F05 | Live transcription | 2 | not started | not started | not started | not started | not started | - |
 | F06 | Minutes & meeting library | 2 | not started | not started | not started | not started | not started | - |
 | F07 | Ask AI | 3 | not started | not started | not started | not started | not started | - |

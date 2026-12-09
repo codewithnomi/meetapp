@@ -99,6 +99,13 @@
       "when": 1795435524714,
       "tag": "0013_notify_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796785495320,
+      "tag": "0014_meeting_chat_people",
+      "breakpoints": true
     }
   ]
 }

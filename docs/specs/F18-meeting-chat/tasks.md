@@ -1,7 +1,7 @@
 ---
 feature: F18
 title: Meeting chat before and after
-status: approved
+status: in-progress
 updated: 2026-12-08
 ---
 
@@ -11,7 +11,7 @@ Small steps, done in order. Each step should be finishable and testable in one s
 Tick `[x]` when done and verified. Per D052/D092, each task runs only its own tests plus typecheck and lint;
 component pictures, desktop tests and the load test run at `/spec-verify`.
 
-- [ ] **T1: Database.** Migration 0014 via `db-migration`: `conversation_members.in_call_at`, `removed_from_call_at`, `conversations.first_message_at` (nullable, no rewrite); `first_message_at` set on the first non-note message. Covers: AC-F18-06. Tests: TC-F18-08 (migration part), TC-F18-20 (note doesn't set it).
+- [x] **T1: Database.** Migration 0014 via `db-migration`: `conversation_members.in_call_at`, `removed_from_call_at`, `conversations.first_message_at` (nullable, no rewrite); `first_message_at` set on the first non-note message. Covers: AC-F18-06. Tests: TC-F18-08 (migration part), TC-F18-20 (note doesn't set it).
 - [ ] **T2: Rules table.** `canOutsideCall` in `chat.permissions.ts` replacing `canAfterMeeting`; contracts: error codes `CHAT_IN_MEETING_ONLY`, `CHAT_MEETING_CANCELLED` (with `CHAT_OFF`, `CHAT_OUTSIDE_OFF`), `ReadOnlyReason` gains `chat_off`, `in_meeting_only`, `cancelled`, list item `moderate`. Covers: AC-F18-01, 02, 03, 05, 08, 13. Tests: TC-F18-01, 02, 03, 04, 05.
 - [ ] **T3: Chat people rows.** Rows on meeting create (F02, F13), invites added/removed (F13), co-organizer named/un-named, every admission path (join, lobby, rejoin, transfer) inside `calls.locked` with the 1,000 cap, call removal (`removed_from_call_at`; not from `takeOut`), workspace leave (meeting branch), re-invite; `external` worked out at the time. Covers: AC-F18-11, 12, 14, 15, 16, 17. Tests: TC-F18-09, 10, 32, 37, 38, 39, 40, 41, 42, 62.
 - [ ] **T4: Fill-in step.** `fillMembers` in the minute job (batches, re-runnable, removed and external cases), account-keyed reactions copied from joins; flag `meeting_chat_members`. Covers: AC-F18-06, 14, 15, 16. Tests: TC-F18-08 (fill-in part).

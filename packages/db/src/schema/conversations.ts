@@ -40,6 +40,8 @@ export const conversations = pgTable(
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     /** Orders the chat list (AC-F14-01). */
     lastMessageAt: moment("last_message_at"),
+    /** First message that isn't an app note: a scheduled meeting's chat is listed for invitees from then (F18 AC-06). */
+    firstMessageAt: moment("first_message_at"),
     /** A group whose last member left: removed with its files by the daily job (AC-F14-18). */
     deletedAt: moment("deleted_at"),
     ...timestamps(),
@@ -75,6 +77,10 @@ export const conversationMembers = pgTable(
     requestedAt: moment("requested_at"),
     pinnedAt: moment("pinned_at"),
     muted: boolean("muted").notNull().default(false),
+    /** Meeting chats: first time they got into a call of the meeting (F18 AC-06, 14). */
+    inCallAt: moment("in_call_at"),
+    /** Meeting chats: a call removal took the chat away; only a fresh invite gives it back (F18 AC-15). */
+    removedFromCallAt: moment("removed_from_call_at"),
     hidden: boolean("hidden").notNull().default(false),
     ...timestamps(),
   },
