@@ -344,8 +344,8 @@ Test names must include the TC and AC IDs, e.g. `TC-F18-14 [AC-F18-03] In-meetin
 - **Level:** integration
 - **File:** `apps/api/src/modules/chat/meeting-chat-access.integration.test.ts`
 - **Given** a person removed from a call
-- **When** they are admitted from the lobby in a later call, then the organizer sends Send update including them
-- **Then** the chat is still gone after admission (they get only F03's rights in that call); after the update it is back with `removed_from_call_at` cleared
+- **When** they are admitted from the lobby in a later call, then an update keeps them invited, then the organizer takes them off the invitees and adds them again
+- **Then** the chat is still gone after admission (they get only F03's rights in that call) and after the update that only keeps them; after being added again it is back with `removed_from_call_at` cleared
 
 ### TC-F18-40: Leaving the workspace
 - **Covers:** AC-F18-16
@@ -371,7 +371,7 @@ Test names must include the TC and AC IDs, e.g. `TC-F18-14 [AC-F18-03] In-meetin
 - **File:** `apps/api/src/modules/chat/meeting-chat-limits.integration.test.ts`
 - **Given** a meeting with 999 rows that have `in_call_at`, plus a full set of invited members and co-organizers
 - **When** two people join at the same moment, then a third later
-- **Then** exactly one more gets a row (1,000); the others get the chat only during the call and none outside; invited members and co-organizers are not counted; a log line notes the refusal
+- **Then** exactly one more gets a row (1,000); the others get the chat only during the call and none outside; invited members and co-organizers are not counted
 
 ### TC-F18-43: 2 GB files for a meeting chat
 - **Covers:** AC-F18-17

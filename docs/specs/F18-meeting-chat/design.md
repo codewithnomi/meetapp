@@ -33,10 +33,10 @@ Meeting conversations are made on first need today (`meeting-conversation.reposi
 | Event | Where (repository call) | Row |
 |---|---|---|
 | Meeting created (F02 Meet now / link, F13 schedule) | meetings and scheduling create transactions | organizer `accepted` |
-| Invited members added (F13 create, Send update; invitees are series-wide, `series_only`) | `scheduling` `addInvitees` | `accepted` (from `removed`: back to `accepted`, `removed_from_call_at` cleared) |
+| Invited members added (F13 create, Send update; invitees are series-wide, `series_only`) | `scheduling` create and `addInvitees` | `accepted` (from `removed`: back to `accepted`, `removed_from_call_at` cleared). Only a newly added invitee counts as a fresh invite: an update that keeps someone invited changes nothing, so after a call removal the organizer takes them off the invitees and adds them again |
 | Invited members removed | `scheduling` `removeInvitees` | `removed` unless `in_call_at` is set or they're still organizer / co-organizer |
 | Co-organizer named / un-named | F02 co-organizer repository | `accepted` / `removed` (same rule as invitees) |
-| Signed-in person let into a call: direct join, lobby admission, rejoin, transfer | `join.service`, `lobby.service admitWaiting`, `rejoin.service`, transfer | `accepted` with `in_call_at` set if empty, inside `calls.locked(meetingId)`; skipped when `removed_from_call_at` is set or the meeting already has 1,000 rows with `in_call_at` (AC-F18-17) |
+| Signed-in person let into a call: direct join, lobby admission, rejoin | `attendances.repository` `insertAttendance`, `admitWaiting` and `moveAttendance` when the status becomes `admitted` (all run inside `calls.locked`); a transfer moves an existing seat, so the person already has their row | `accepted` with `in_call_at` set if empty, inside `calls.locked(meetingId)`; skipped when `removed_from_call_at` is set or the meeting already has 1,000 rows with `in_call_at` (AC-F18-17) |
 | Removed from a call by an organizer | `controls.service` remove | `removed`, `removed_from_call_at` set. (`call-removal.service takeOut`, used for chat and workspace leaving, doesn't set it.) |
 | Leaves or is removed from the workspace | new meeting branch next to F14's `inWorkspace` | the meeting rows of that workspace become `removed` (no "left" note), list `removed` published; external rows in other workspaces untouched |
 
@@ -108,7 +108,7 @@ Errors: `404 NOT_FOUND` when not a chat person or not allowed to read; `403 CHAT
 - **First message race:** two first messages both publish `added`; the app de-duplicates by conversation id.
 - **Mode changes during a send:** the in-transaction check refuses with `403 CHAT_OFF`; the message shows "Not sent" with Retry (AC-F18-19).
 - **Offline:** F14's queue, "Not sent", Retry with the client message id (never sent twice).
-- **1,000 cap race:** counted inside `calls.locked(meetingId)`, so two joins can't both pass. The 1,001st gets F03's in-call chat only; a log line notes it.
+- **1,000 cap race:** counted inside `calls.locked(meetingId)`, so two joins can't both pass. The 1,001st gets F03's in-call chat only (no row; the repository returns who was refused).
 - **Personal workspace:** only the owner is a member; others are external and get a row only once in a call (AC-F02-06).
 - **Email invitee who joins the workspace later:** no row until they join a call or are invited by name (AC-F18-12).
 - **A former member joining again by link:** admission re-checks membership, so the row becomes `external`.

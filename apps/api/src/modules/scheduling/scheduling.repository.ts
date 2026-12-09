@@ -16,6 +16,7 @@ import {
   type MeetingSchedule,
 } from "@meetapp/db";
 import { aliasedTable, and, eq, exists, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { addChatPeople } from "../chat/meeting-people.repository.ts";
 import { createMeetingsRepository, type NewMeeting } from "../meetings/meetings.repository.ts";
 
 export type { MeetingSchedule } from "@meetapp/db";
@@ -180,8 +181,14 @@ const createScheduled = (
         ? await tx
             .insert(meetingInvitees)
             .values(invitees.map((i) => ({ ...i, ...scope })))
-            .returning({ id: meetingInvitees.id })
+            .returning({ id: meetingInvitees.id, userId: meetingInvitees.userId })
         : [];
+    // Invited members are chat people from the start (F18 AC-F18-01); email invitees aren't (AC-F18-12).
+    await addChatPeople(
+      tx,
+      scope,
+      rows.flatMap((row) => (row.userId ? [row.userId] : [])),
+    );
     return { meetingId: meeting.id, inviteeIds: rows.map((row) => row.id) };
   });
 

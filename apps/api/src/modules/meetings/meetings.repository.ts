@@ -2,7 +2,6 @@
 // through its id together with a check of who asks (the service), and every list filters by workspace
 // (S2). A meeting ID already taken is drawn again.
 import {
-  conversations,
   meetingCoOrganizers,
   meetings,
   user,
@@ -12,6 +11,7 @@ import {
   type Meeting,
 } from "@meetapp/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { addChatPeople, dropChatPeople } from "../chat/meeting-people.repository.ts";
 
 /** Services take the row type from here, not from the database package (layering rule). */
 export type { Meeting } from "@meetapp/db";
@@ -71,11 +71,8 @@ async function insertMeeting(executor: Executor, build: () => NewMeeting): Promi
     try {
       const [row] = await executor.insert(meetings).values(build()).returning();
       if (!row) throw new Error("no meeting row");
-      // Its chat conversation (F14 D065); older meetings get theirs from the fill step or on first message.
-      await executor
-        .insert(conversations)
-        .values({ workspaceId: row.workspaceId, kind: "meeting", meetingId: row.id })
-        .onConflictDoNothing({ target: conversations.meetingId });
+      // Its chat conversation (F14 D065) with the organizer as its first chat person (F18 design 2.2).
+      await addChatPeople(executor, { meetingId: row.id, workspaceId: row.workspaceId }, [row.organizerId]);
       return row;
     } catch (error) {
       if (!isNumberTaken(error) || draw >= MAX_NUMBER_DRAWS) throw error;
@@ -113,6 +110,30 @@ async function findMeeting(executor: Executor, meetingId: string): Promise<Meeti
   };
 }
 
+/**
+ * Replaces the co-organizers in one step (the database keeps the limit of 10). New ones become chat
+ * people; former ones lose the chat unless they have another reason to keep it (F18 AC-F18-14).
+ * Returns who lost it.
+ */
+function setCoOrganizers(executor: Executor, meetingId: string, userIds: string[]): Promise<string[]> {
+  return executor.transaction(async (tx) => {
+    const before = await tx
+      .delete(meetingCoOrganizers)
+      .where(eq(meetingCoOrganizers.meetingId, meetingId))
+      .returning({ userId: meetingCoOrganizers.userId });
+    if (userIds.length > 0) {
+      await tx.insert(meetingCoOrganizers).values(userIds.map((userId) => ({ meetingId, userId })));
+    }
+    const [meeting] = await tx
+      .select({ workspaceId: meetings.workspaceId })
+      .from(meetings)
+      .where(eq(meetings.id, meetingId));
+    if (meeting) await addChatPeople(tx, { meetingId, workspaceId: meeting.workspaceId }, userIds);
+    const former = before.map((row) => row.userId).filter((id) => !userIds.includes(id));
+    return dropChatPeople(tx, meetingId, former);
+  });
+}
+
 export function createMeetingsRepository(executor: Executor) {
   return {
     insert: (build: () => NewMeeting) => insertMeeting(executor, build),
@@ -137,14 +158,7 @@ export function createMeetingsRepository(executor: Executor) {
       if (Object.keys(change).length === 0) return;
       await executor.update(meetings).set(change).where(eq(meetings.id, meetingId));
     },
-    /** Replaces the co-organizers in one step (the database keeps the limit of 10). */
-    setCoOrganizers: (meetingId: string, userIds: string[]): Promise<void> =>
-      executor.transaction(async (tx) => {
-        await tx.delete(meetingCoOrganizers).where(eq(meetingCoOrganizers.meetingId, meetingId));
-        if (userIds.length > 0) {
-          await tx.insert(meetingCoOrganizers).values(userIds.map((userId) => ({ meetingId, userId })));
-        }
-      }),
+    setCoOrganizers: (meetingId: string, userIds: string[]) => setCoOrganizers(executor, meetingId, userIds),
     /** Which of these people are members of the workspace (co-organizers must be, AC-F02-36). */
     membersAmong: async (workspaceId: string, userIds: string[]): Promise<string[]> => {
       if (userIds.length === 0) return [];

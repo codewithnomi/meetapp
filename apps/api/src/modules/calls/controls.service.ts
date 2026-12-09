@@ -46,6 +46,21 @@ async function muteOne(deps: CallsDeps, callId: string, target: string, by: stri
   if (muted) await quietly(deps.livekit.sendControl(callId, { type: "muted_by", by }, [target]));
 }
 
+/** Removes someone from the call; they lose the meeting chat too, until invited again (F18 AC-F18-15). */
+async function remove(deps: CallsDeps, callId: string, ticketHash: string, targetId: string): Promise<void> {
+  const { attendance, other } = await caller(deps, callId, ticketHash, { id: targetId, action: "remove" });
+  const change = {
+    status: "removed" as const,
+    leftReason: "removed" as const,
+    actedBy: attendance.id,
+    leftAt: deps.now(),
+  };
+  if (await deps.attendances.move(other.id, ["admitted", "in_call"], change)) {
+    await deps.attendances.takeChatAway(other.id, change.leftAt);
+    await quietly(deps.livekit.remove(callId, other.id));
+  }
+}
+
 /** End meeting for everyone, the lobby included (AC-F02-38). */
 async function endMeeting(deps: CallsDeps, callId: string, ticketHash: string): Promise<void> {
   const { row } = await actor(deps, callId, ticketHash, "end");
@@ -76,18 +91,7 @@ export function createControlsService(deps: CallsDeps) {
         if (person.id !== attendance.id) await muteOne(deps, callId, person.id, attendance.displayName);
       }
     },
-    remove: async (callId: string, ticketHash: string, targetId: string) => {
-      const { attendance, other } = await caller(deps, callId, ticketHash, { id: targetId, action: "remove" });
-      const change = {
-        status: "removed" as const,
-        leftReason: "removed" as const,
-        actedBy: attendance.id,
-        leftAt: deps.now(),
-      };
-      if (await deps.attendances.move(other.id, ["admitted", "in_call"], change)) {
-        await quietly(deps.livekit.remove(callId, other.id));
-      }
-    },
+    remove: (callId: string, ticketHash: string, targetId: string) => remove(deps, callId, ticketHash, targetId),
     setRole: async (callId: string, ticketHash: string, targetId: string, role: "presenter" | "attendee") => {
       const { other, row } = await caller(deps, callId, ticketHash, { id: targetId, action: "setRole" });
       await deps.attendances.setRoleOverride(other.id, role);

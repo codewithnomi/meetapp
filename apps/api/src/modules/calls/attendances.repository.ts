@@ -1,7 +1,9 @@
 // Attendances: one join of one person (F02 design.md sections 3.3, 3.4 and 4). Database access only.
 // Status changes are conditional ("only if still waiting"), so two people pressing Admit at the same
-// moment change the row once (TC-F02-36).
+// moment change the row once (TC-F02-36). Whoever gets into a meeting's call becomes one of its chat
+// people (F18 design 2.2); these run inside the meeting's lock, which keeps the 1,000 cap exact.
 import { callAttendances, type CallAttendance, type Executor } from "@meetapp/db";
+import { chatPeopleFromCall, chatTakenByCallRemoval } from "../chat/meeting-people.repository.ts";
 
 /** Services take the row type from here, not from the database package (layering rule). */
 export type { CallAttendance } from "@meetapp/db";
@@ -13,6 +15,7 @@ export type NewAttendance = Omit<typeof callAttendances.$inferInsert, "id" | "cr
 export async function insertAttendance(tx: Executor, values: NewAttendance): Promise<CallAttendance> {
   const [row] = await tx.insert(callAttendances).values(values).returning();
   if (!row) throw new Error("no attendance row");
+  if (row.status === "admitted") await chatPeopleFromCall(tx, [row.id], row.admittedAt ?? row.createdAt);
   return row;
 }
 
@@ -43,6 +46,11 @@ export async function admitWaiting(
     .set({ status: "admitted", callId: admission.callId, admittedAt: admission.at, actedBy: admission.actedBy })
     .where(and(inArray(callAttendances.id, ids), eq(callAttendances.status, "waiting")))
     .returning({ id: callAttendances.id });
+  await chatPeopleFromCall(
+    tx,
+    changed.map((row) => row.id),
+    admission.at,
+  );
   return changed.length;
 }
 
@@ -77,6 +85,9 @@ export async function moveAttendance(
     .set(change)
     .where(and(eq(callAttendances.id, id), inArray(callAttendances.status, [...from])))
     .returning({ id: callAttendances.id });
+  if (changed.length === 1 && change.status === "admitted") {
+    await chatPeopleFromCall(tx, [id], change.admittedAt ?? new Date());
+  }
   return changed.length === 1;
 }
 
@@ -93,6 +104,8 @@ export function createAttendancesRepository(executor: Executor) {
     /** Changes the status only if it is still one of `from`; true when it changed. */
     move: (id: string, from: readonly AttendanceStatus[], change: AttendanceChange) =>
       moveAttendance(executor, id, from, change),
+    /** An organizer removed this person from the call: the meeting chat goes too (F18 AC-F18-15). */
+    takeChatAway: (id: string, at: Date) => chatTakenByCallRemoval(executor, id, at),
     /** Marks the first Rejoin of a dropped attendance; false when it was already used. */
     markRejoined: async (id: string, at: Date): Promise<boolean> => {
       const changed = await executor

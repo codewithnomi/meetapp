@@ -3,6 +3,7 @@
 // Database access only.
 import { type Database, conversationMembers, conversations, workspaces, type ConversationMember } from "@meetapp/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { leaveMeetingChats } from "../chat/meeting-people.repository.ts";
 
 export interface GroupAddition {
   userId: string;
@@ -78,6 +79,8 @@ function inWorkspace(db: Database, workspaceId: string, userId: string) {
 export function createChatsGroupsRepository(db: Database) {
   return {
     inWorkspace: (workspaceId: string, userId: string) => inWorkspace(db, workspaceId, userId),
+    /** The workspace's meeting chats go for someone leaving it (F18 AC-F18-16); returns which. */
+    leaveMeetingChats: (workspaceId: string, userId: string) => leaveMeetingChats(db, workspaceId, userId),
     add: (conversation: { id: string; workspaceId: string }, people: GroupAddition[], by: string) =>
       add(db, conversation, people, by),
     size: (conversationId: string) => size(db, conversationId),

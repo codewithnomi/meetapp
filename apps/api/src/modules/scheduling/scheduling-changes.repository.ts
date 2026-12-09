@@ -11,6 +11,7 @@ import {
   type Executor,
 } from "@meetapp/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { addChatPeople, dropChatPeople } from "../chat/meeting-people.repository.ts";
 import type { NewInvitee } from "./scheduling.repository.ts";
 
 export type Answer = "accepted" | "tentative" | "declined";
@@ -101,13 +102,26 @@ function inviteeChanges(executor: Executor) {
         .values(invitees.map((invitee) => ({ ...invitee, ...scope })))
         .onConflictDoNothing()
         .returning({ id: meetingInvitees.id, userId: meetingInvitees.userId });
+      // Newly invited members get the chat, with its history (F18 AC-F18-14).
+      await addChatPeople(
+        executor,
+        scope,
+        rows.flatMap((row) => (row.userId ? [row.userId] : [])),
+      );
       return rows;
     },
-    removeInvitees: async (meetingId: string, inviteeIds: string[]): Promise<void> => {
-      if (inviteeIds.length === 0) return;
-      await executor
+    /** Removes invitees; members who were never in a call lose the chat (F18 AC-F18-14). Returns who lost it. */
+    removeInvitees: async (meetingId: string, inviteeIds: string[]): Promise<string[]> => {
+      if (inviteeIds.length === 0) return [];
+      const gone = await executor
         .delete(meetingInvitees)
-        .where(and(eq(meetingInvitees.meetingId, meetingId), inArray(meetingInvitees.id, inviteeIds)));
+        .where(and(eq(meetingInvitees.meetingId, meetingId), inArray(meetingInvitees.id, inviteeIds)))
+        .returning({ userId: meetingInvitees.userId });
+      return dropChatPeople(
+        executor,
+        meetingId,
+        gone.flatMap((row) => (row.userId ? [row.userId] : [])),
+      );
     },
   };
 }

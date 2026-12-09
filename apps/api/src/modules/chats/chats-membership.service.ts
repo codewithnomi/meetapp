@@ -1,7 +1,8 @@
 // When someone is removed from a team workspace or leaves it (F14 AC-F14-34; design 3.10): they leave
 // all its chats at once with a "<name> left" note, keep reading what they saw, and their one-to-one
 // chats there turn read-only for the other person ("This person is no longer in the workspace").
-// Their live line stops following those chats within 2 seconds.
+// Their live line stops following those chats within 2 seconds. The workspace's meeting chats go too,
+// without a note (F18 AC-F18-16).
 import { saveNote } from "./chats-notes.ts";
 import type { GroupsDeps } from "./chats-groups.service.ts";
 
@@ -17,6 +18,9 @@ async function forgetMembership(deps: GroupsDeps, workspaceId: string, userId: s
     await deps.live.list([userId], conversation.id, "removed");
     await deps.calls.leftChat(conversation.id, userId);
     if (conversation.kind === "group" && others.length === 0) await deps.groups.markDeleted(conversation.id);
+  }
+  for (const conversationId of await deps.groups.leaveMeetingChats(workspaceId, userId)) {
+    await deps.live.list([userId], conversationId, "removed");
   }
   // Their line, and their former colleagues' lines, re-read whose status they may see (AC-F14-26).
   const colleagues = (await deps.chats.workspacePeople(workspaceId)).map((p) => p.userId);
