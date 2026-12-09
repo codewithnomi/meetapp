@@ -57,6 +57,7 @@ async function remove(deps: CallsDeps, callId: string, ticketHash: string, targe
   };
   if (await deps.attendances.move(other.id, ["admitted", "in_call"], change)) {
     await deps.attendances.takeChatAway(other.id, change.leftAt);
+    if (other.userId) await deps.chatLost?.(other.userId);
     await quietly(deps.livekit.remove(callId, other.id));
   }
 }

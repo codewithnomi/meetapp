@@ -9,19 +9,23 @@ import type { Redis } from "ioredis";
 import type { WebSocket } from "@fastify/websocket";
 import { channels, type LineControl } from "./chats-live.ts";
 import { OFFLINE_GRACE_MS } from "./chats-status.ts";
-import { parseJson, parseRedis, type Line, type LineDeps } from "./chats-line-parts.ts";
+import {
+  CHECK_MS,
+  IDLE_MS,
+  linesKey,
+  parseJson,
+  parseRedis,
+  REFRESH_MS,
+  signedIn,
+  STATUS_SWEEP_MS,
+  takeTypingTurn,
+  type Line,
+  type LineDeps,
+} from "./chats-line-parts.ts";
 
 export type { LineDeps } from "./chats-line-parts.ts";
 
 export const CLOSE = { invalid: 4400, signedOut: 4401, idle: 4408, replaced: 4001 } as const;
-const IDLE_MS = 2 * 60 * 1000;
-const CHECK_MS = 1000;
-const TYPING = { max: 10, windowMs: 10_000 };
-
-/** Status is worked out again this often for the people with lines here (Away after 5 minutes idle). */
-const STATUS_SWEEP_MS = 30 * 1000;
-
-const linesKey = (userId: string) => `meetapp:chats:lines:${userId}`;
 
 /** One server's open lines and the Redis channels they follow. */
 class LineHub {
@@ -131,18 +135,19 @@ class LineHub {
   private deliver(line: Line, message: LineServerMessage) {
     // People with read receipts off see no one's (AC-F14-24); one's own marks aren't news.
     if (message.t === "read" && (!line.readReceipts || message.userId === line.userId)) return;
-    if (message.t === "list") void this.refresh(line).then(() => this.send(line, message));
+    // A calendar change can add or take away a meeting chat (F18), so the line re-reads too.
+    if (message.t === "list" || message.t === "calendar") void this.refresh(line).then(() => this.send(line, message));
     else this.send(line, message);
   }
 
   private typing(line: Line, conversationId: string) {
     // Only for chats the person is in; extra signals are dropped (AC-F14-23, TC-F14-64, 74).
     if (!line.conversations.has(conversationId)) return;
-    const at = this.now();
-    line.typing = line.typing.filter((time) => at - time < TYPING.windowMs);
-    if (line.typing.length >= TYPING.max) return;
-    line.typing.push(at);
-    void this.deps.live.typing(conversationId, line.userId, line.name);
+    if (!takeTypingTurn(line, this.now())) return;
+    // Meeting chats: typing follows the right to write (chat On, not cancelled; F18 design 4.2).
+    void (this.deps.mayType?.(line.userId, conversationId) ?? Promise.resolve(true)).then((may) => {
+      if (may) void this.deps.live.typing(conversationId, line.userId, line.name);
+    });
   }
 
   private received(line: Line, data: Buffer) {
@@ -215,20 +220,19 @@ class LineHub {
   }
 
   /** Session ends and quiet lines: checked every second. */
+  private lastRefresh = 0;
+
   private async check() {
     await this.sweepStatus();
+    // Safety net (F18 S1): every minute each line re-reads what it follows, so a lost Redis message
+    // can't leave someone following a chat they may no longer read.
+    if (this.now() - this.lastRefresh >= REFRESH_MS) {
+      this.lastRefresh = this.now();
+      for (const line of [...this.lines.values()]) await this.refresh(line);
+    }
     for (const line of [...this.lines.values()]) {
       if (this.now() - line.lastPing > IDLE_MS) this.closeLine(line, CLOSE.idle);
-      else if (!(await this.signedIn(line))) this.closeLine(line, CLOSE.signedOut);
-    }
-  }
-
-  /** A check that fails (the database dropped a connection) keeps the line: the next second asks again. */
-  private async signedIn(line: Line) {
-    try {
-      return await line.stillSignedIn();
-    } catch {
-      return true;
+      else if (!(await signedIn(line))) this.closeLine(line, CLOSE.signedOut);
     }
   }
 

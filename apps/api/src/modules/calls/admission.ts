@@ -47,6 +47,11 @@ export interface CallsDeps {
     ringTimeout: (callId: string) => Promise<void>;
     sweep: () => Promise<void>;
   };
+  /**
+   * F18: a person lost a meeting chat (removed from the call); their live line re-reads what it follows
+   * within 2 seconds (AC-F18-15). Set by the chat wiring; a no-op until then.
+   */
+  chatLost?: (userId: string) => Promise<void>;
   /** Where the app connects to the call server (config: callServerUrl). */
   serverUrl: string;
   now: () => Date;

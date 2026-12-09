@@ -78,11 +78,13 @@ The F14 routes call `seatFor(deps, userId, conversationId, { chat, meeting })`, 
 Errors: `404 NOT_FOUND` when not a chat person or not allowed to read; `403 CHAT_OFF`, `403 CHAT_IN_MEETING_ONLY`, `403 CHAT_MEETING_CANCELLED`, `403 CHAT_OUTSIDE_OFF` (contracts error list and `en.json`). `ReadOnlyReason` in the contracts gains `chat_off`, `in_meeting_only`, `cancelled`; the list item gains `moderate: boolean` (organizer).
 
 ### 4.2 Live line: follow only what may be read now
-- `activeConversationIds` keeps direct and group chats as they are and, for meeting chats, returns only those where `canOutsideCall("read")` holds right now (one query joining the meeting, its running call and the person's attendance). Typing in a meeting chat checks the send rule.
-- **Refresh triggers:** a `refresh` control (F14 mechanism: the line re-reads what it follows within 2 seconds) is published to the people affected by: a call of the meeting starting or ending (every end path), admission to a call, a chat-setting change, the meeting stopping, and any row change. With In-meeting only, a call starting makes invitees' lines drop the meeting chat before its first in-call message.
-- **Safety net:** every line also refreshes what it follows every 60 seconds, so a lost Redis message can't keep someone following (S1).
-- During a call, F03's in-call news is **also** published on the conversation channel (`ChatDeps.liveNews`, from the call seat's `deliver`); only lines allowed to read follow it (4.2), so In-meeting only stays inside the call.
-- **Duplicates:** the same news can reach a window by the call and by the line. The web chat state keeps the last applied `seq` per message and ignores older or equal ones (today it keeps the last arrival).
+- `activeConversationIds` keeps direct and group chats as they are and, for meeting chats, returns only those the person may read right now (one SQL condition: setting not In-meeting only, or in the running call, or organizer / co-organizer with no call running).
+- **No leak by design:** while the setting is In-meeting only, the call seat doesn't put its news on the conversation channel at all (only into the call), so nobody outside the call can hear it, whatever their line follows. Messages from outside a call can't be written then.
+- **Typing** in a meeting chat follows the right to write (`mayTypeIn`, the meeting seat with `typing`).
+- **Refresh at once:** a call removal publishes a `refresh` control to the removed person (`CallsDeps.chatLost`); leaving the workspace publishes list `removed`; un-invites reach the person as `calendar` news, which now also makes their lines re-read. Call start / end and setting changes are picked up by the list news of T9 and, at the latest, by the safety net.
+- **Safety net:** every line re-reads what it follows every 60 seconds (`REFRESH_MS`), so a lost Redis message can't keep someone following (S1).
+- During a call with chat On or Off, F03's in-call news is **also** published on the conversation channel (`ChatDeps.liveNews`), so chat people outside the call see it.
+- **Duplicates:** the same news can reach a window by the call and by the line. The web chat state keeps the last applied `seq` per message and ignores older or equal ones (T12).
 
 ### 4.3 Chat list
 - `listRows` gains a meeting branch: accepted meeting rows of the workspace (or, in the Personal workspace, external rows), joined to the meeting for the title, shown only when (`first_message_at` set or `in_call_at` set) and `read` is allowed now. At most the 200 meeting chats with the latest activity are listed (as F14 capped it). `readableMeetings`/`meetingConversations` leave the list path.

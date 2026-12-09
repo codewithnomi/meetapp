@@ -44,6 +44,7 @@ import type { LiveKitProvider } from "./providers/livekit.ts";
 import { createChatsRepository } from "./modules/chats/chats.repository.ts";
 import { createChatsPeopleService } from "./modules/chats/chats-people.service.ts";
 import { createChatsExtrasService } from "./modules/chats/chats-extras.service.ts";
+import { mayTypeIn } from "./modules/chats/chats-meeting-seat.ts";
 import { createChatsMeetingRepository } from "./modules/chats/chats-meeting.repository.ts";
 import { createChatsMessagesRepository } from "./modules/chats/chats-messages.repository.ts";
 import { createChatsMessagesService } from "./modules/chats/chats-messages.service.ts";
@@ -163,6 +164,7 @@ function chatsPieces({ wiring, calls, chatDeps, chatAfter }: ChatsWiring) {
       presence,
       status,
       conversationsOf: (userId: string) => chatsRepository.activeConversationIds(userId),
+      mayType: mayTypeIn(messagesDeps),
       person: (userId: string) => messagesDeps.messages.person(userId),
       /** F15: a window that opens while a call rings gets the ring too (TC-F15-44). */
       ringsFor: (userId: string) => callPieces.rings.ringingFor(userId),
@@ -190,6 +192,7 @@ interface ChatsWiring {
 function chatPieces(wiring: MeetingWiring, calls: CallsDeps) {
   const { config, db, storage } = wiring;
   const live = createLivePublisher(wiring.redis);
+  calls.chatLost = (userId) => live.control(userId, { control: "refresh" });
   const chatDeps = {
     calls,
     chat: createChatRepository(db),

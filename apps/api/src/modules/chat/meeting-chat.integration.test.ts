@@ -181,3 +181,32 @@ function pick(details: { link: string; meetingNumber: string; passcode: string }
     passcode: details.passcode,
   } satisfies Partial<TestMeeting>;
 }
+
+describe("chat setting In-meeting only, outside a call", () => {
+  it(
+    "TC-F18-14 [AC-F18-03] organizers read but don't write; invitees and earlier attendees get nothing",
+    SLOW,
+    async () => {
+      const { owner, members, workspaceId } = await team(t, "in-meeting", 2);
+      const [invitee, attendee] = members;
+      if (!invitee || !attendee) throw new Error("people missing");
+      const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ userId: invitee.id }]);
+      const details = await caller(t)(owner.token, "GET", `/api/v1/meetings/${meetingId}/schedule`);
+      const meeting = { id: meetingId, workspaceId, organizer: owner, ...pick(details.json()) };
+      const host = await joined(t, meeting, owner);
+      await joined(t, meeting, attendee);
+      await endCall(host);
+      const chat = await chatOf(t, meetingId);
+      expect((await setMode(owner, meetingId, "in_meeting")).statusCode).toBe(200);
+
+      expect((await caller(t)(owner.token, "GET", at(chat, "/messages"))).statusCode).toBe(200);
+      const refused = await send(owner, chat);
+      expect(refused.statusCode).toBe(403);
+      expect(errorCode(refused)).toBe("CHAT_IN_MEETING_ONLY");
+      for (const person of [invitee, attendee]) {
+        expect((await caller(t)(person.token, "GET", at(chat, "/messages"))).statusCode).toBe(404);
+        expect((await send(person, chat)).statusCode).toBe(404);
+      }
+    },
+  );
+});

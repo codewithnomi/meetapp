@@ -93,3 +93,10 @@ export async function meetingSeat(
   };
   return { seat, facts };
 }
+
+/** F18: typing in a meeting chat follows the right to write; other chats always may (design 4.2). */
+export const mayTypeIn = (deps: MeetingSeatDeps) => (userId: string, conversationId: string) =>
+  meetingSeat(deps, userId, conversationId, "typing").then(
+    () => true,
+    () => false,
+  );

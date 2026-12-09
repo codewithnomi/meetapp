@@ -222,6 +222,20 @@ function workspacePeople(db: Database, workspaceId: string) {
     .where(eq(workspaceMembers.workspaceId, workspaceId));
 }
 
+/**
+ * F18 (design 4.2): a meeting chat is followed only while it may be read now. With In-meeting only
+ * that is people in its running call, or organizers when no call runs (AC-F18-03).
+ */
+const readableNow = sql`(${conversations.kind} <> 'meeting' or exists (
+  select 1 from meetings mt where mt.id = ${conversations.meetingId} and (
+    mt.chat_mode <> 'in_meeting'
+    or exists (select 1 from calls k join call_attendances a on a.call_id = k.id
+      where k.meeting_id = mt.id and k.ended_at is null and a.user_id = ${conversationMembers.userId}
+        and a.status in ('admitted', 'in_call'))
+    or (not exists (select 1 from calls k where k.meeting_id = mt.id and k.ended_at is null)
+      and (mt.organizer_id = ${conversationMembers.userId} or exists (select 1 from meeting_co_organizers co
+        where co.meeting_id = mt.id and co.user_id = ${conversationMembers.userId}))))))`;
+
 export function createChatsRepository(db: Database) {
   return {
     direct: (workspaceId: string, by: string, members: [NewMember, NewMember]) => direct(db, workspaceId, by, members),
@@ -252,6 +266,7 @@ export function createChatsRepository(db: Database) {
               eq(conversationMembers.userId, userId),
               eq(conversationMembers.state, "accepted"),
               isNull(conversations.deletedAt),
+              readableNow,
             ),
           )
       ).map((row) => row.id),

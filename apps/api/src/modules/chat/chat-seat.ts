@@ -80,7 +80,8 @@ export async function meetingSeat(deps: ChatDeps, callId: string, ticketHash: st
     mayAttach: can("attach"),
     deliver: async (event) => {
       await broadcast(deps, callId, event);
-      await deps.liveNews(actor.conversationId, event);
+      // In-meeting only keeps the chat inside the call: nothing goes to the live line (AC-F18-03).
+      if (actor.row.meeting.chatMode !== "in_meeting") await deps.liveNews(actor.conversationId, event);
     },
   });
 }
