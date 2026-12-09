@@ -3,6 +3,7 @@
 // (S2). A meeting ID already taken is drawn again.
 import {
   meetingCoOrganizers,
+  meetingSchedules,
   meetings,
   user,
   workspaceMembers,
@@ -159,6 +160,14 @@ export function createMeetingsRepository(executor: Executor) {
       await executor.update(meetings).set(change).where(eq(meetings.id, meetingId));
     },
     setCoOrganizers: (meetingId: string, userIds: string[]) => setCoOrganizers(executor, meetingId, userIds),
+    /** A scheduled meeting whose series (or single meeting) was cancelled (F13). */
+    cancelled: async (meetingId: string): Promise<boolean> => {
+      const [row] = await executor
+        .select({ at: meetingSchedules.cancelledAt })
+        .from(meetingSchedules)
+        .where(eq(meetingSchedules.meetingId, meetingId));
+      return row?.at != null;
+    },
     /** Which of these people are members of the workspace (co-organizers must be, AC-F02-36). */
     membersAmong: async (workspaceId: string, userIds: string[]): Promise<string[]> => {
       if (userIds.length === 0) return [];

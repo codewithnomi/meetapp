@@ -15,17 +15,20 @@ export interface UpkeepDeps extends ChatDeps {
   storage: FileStorage;
 }
 
-/** "<name> turned chat off", saved and delivered with the new setting (AC-F03-37). */
+/**
+ * "<name> turned chat off", saved and delivered with the new setting (AC-F03-37), also outside a call
+ * (F18 AC-F18-05): it goes on the live line to chat people and, while a call runs, into the call.
+ */
 async function modeChanged(deps: UpkeepDeps, meetingId: string, byName: string): Promise<void> {
   const call = await deps.calls.calls.runningFor(meetingId);
   const row = await deps.calls.meetings.find(meetingId);
-  if (!call || !row) return;
+  if (!row) return;
   const mode: ChatMode = row.meeting.chatMode;
   const saved = await deps.chat.insertMessage(
     {
       workspaceId: row.meeting.workspaceId,
       meetingId,
-      callId: call.id,
+      callId: call?.id ?? null,
       senderAttendanceId: null,
       senderName: byName,
       senderGroup: "member",
@@ -37,7 +40,9 @@ async function modeChanged(deps: UpkeepDeps, meetingId: string, byName: string):
   );
   if (!saved.created) return;
   const view = await viewOne(deps, saved.message);
-  await broadcast(deps, call.id, { seq: saved.seq, type: "chat_mode_changed", id: view.id, message: view });
+  const event = { seq: saved.seq, type: "chat_mode_changed" as const, id: view.id, message: view };
+  if (call) await broadcast(deps, call.id, event);
+  if (saved.message.conversationId) await deps.liveNews(saved.message.conversationId, event);
 }
 
 type StoredFile = { storageKey: string; previewKey: string | null };

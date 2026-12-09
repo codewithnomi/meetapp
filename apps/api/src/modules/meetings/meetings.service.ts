@@ -154,6 +154,8 @@ export function createMeetingsService({
     update: async (caller: Caller, meetingId: string, change: MeetingUpdate): Promise<MeetingDetails> => {
       const row = await managed(caller, meetingId);
       const { coOrganizerIds, ...options } = change;
+      // A cancelled meeting's chat stays read-only: its setting can't change (F18 AC-F18-13).
+      if (options.chatMode !== undefined && (await repository.cancelled(meetingId))) throw notFound();
       if (coOrganizerIds !== undefined) {
         if (!row.isOrganizer) throw forbidden();
         await repository.setCoOrganizers(meetingId, await checkCoOrganizers(repository, row, coOrganizerIds));

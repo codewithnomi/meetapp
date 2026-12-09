@@ -210,3 +210,40 @@ describe("chat setting In-meeting only, outside a call", () => {
     },
   );
 });
+
+describe("changing the setting outside a call", () => {
+  it(
+    "TC-F18-17 [AC-F18-04] [AC-F18-05] organizer and co-organizer change it for the whole meeting; the note is saved and shown",
+    SLOW,
+    async () => {
+      const { owner, members, workspaceId } = await team(t, "setting", 2);
+      const [co, invitee] = members;
+      if (!co || !invitee) throw new Error("people missing");
+      const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ userId: invitee.id }]);
+      await caller(t)(owner.token, "PATCH", `/api/v1/meetings/${meetingId}/options`, { coOrganizerIds: [co.id] });
+      const chat = await chatOf(t, meetingId);
+      expect((await setMode(owner, meetingId, "off")).statusCode).toBe(200);
+      expect((await setMode(co, meetingId, "on")).statusCode).toBe(200);
+      expect((await setMode(owner, meetingId, "in_meeting")).statusCode).toBe(200);
+      const notes = await t.database.db.execute(
+        sql`select system->>'mode' as mode from chat_messages where conversation_id = ${chat} and kind = 'system'
+        order by created_at`,
+      );
+      expect(notes.rows).toEqual([{ mode: "off" }, { mode: "on" }, { mode: "in_meeting" }]);
+      const first = await t.database.db.execute(sql`select first_message_at from conversations where id = ${chat}`);
+      expect(first.rows).toEqual([{ first_message_at: null }]);
+    },
+  );
+
+  it("TC-F18-18 [AC-F18-05] [AC-F18-13] only organizers change it, and not on a cancelled meeting", SLOW, async () => {
+    const { owner, members, workspaceId } = await team(t, "setting-who", 1);
+    const [invitee] = members;
+    if (!invitee) throw new Error("member missing");
+    const meetingId = await scheduleMeeting(t, owner, workspaceId, [{ userId: invitee.id }]);
+    expect((await setMode(invitee, meetingId, "off")).statusCode).toBe(404);
+    await caller(t)(owner.token, "POST", `/api/v1/meetings/${meetingId}/schedule/cancel`, { scope: "series" });
+    expect((await setMode(owner, meetingId, "off")).statusCode).toBe(404);
+    const mode = await t.database.db.execute(sql`select chat_mode from meetings where id = ${meetingId}`);
+    expect(mode.rows).toEqual([{ chat_mode: "on" }]);
+  });
+});
