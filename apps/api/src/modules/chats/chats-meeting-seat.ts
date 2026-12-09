@@ -34,7 +34,7 @@ const REFUSALS: Record<Exclude<OutsideCallRefusal, "not_found">, () => AppError>
 };
 
 /** The answer for a refused action: 404 for anyone who may not read (the chat isn't revealed, S1). */
-export function refusalError(refusal: OutsideCallRefusal): AppError {
+function refusalError(refusal: OutsideCallRefusal): AppError {
   return refusal === "not_found" ? new AppError(404, "NOT_FOUND", "Not found.") : REFUSALS[refusal]();
 }
 
